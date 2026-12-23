@@ -9,8 +9,10 @@ game and share them as a code.
 More guides, free to copy: **[openguide.markg.app](https://openguide.markg.app)**.
 
 <p align="center">
+  <img src="media/tracker.webp" width="560" alt="The tracker and the arrow">
+  <br>
   <img src="media/guides.webp" width="270" alt="The guide list">
-  <img src="media/tracker.webp" width="400" alt="The tracker and the arrow">
+  <img src="media/professions.webp" width="236" alt="A profession guide">
   <br>
   <img src="media/builder.webp" width="560" alt="The guide builder">
 </p>

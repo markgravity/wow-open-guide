@@ -6,6 +6,7 @@
 ## Version: 1.0.0
 ## X-Website: https://openguide.markg.app
 ## X-License: MIT
+## X-Curse-Project-ID: 1897384
 ## SavedVariables: OpenGuideDB
 
 Libs\LibStub.lua
