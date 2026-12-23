@@ -1,0 +1,78 @@
+# Open Guide
+
+<img src="docs/logo.png" width="96" alt="Open Guide logo">
+
+Step-by-step guides inside **WoW Forever**. Pick a guide, and the tracker walks you through it: the steps tick
+themselves off as you play, an arrow points the way, and the people you need are marked. Make your own guides in the
+game and share them as a code.
+
+More guides, free to copy: **[openguide.markg.app](https://openguide.markg.app)**.
+
+<p align="center">
+  <img src="media/guides.webp" width="270" alt="The guide list">
+  <img src="media/tracker.webp" width="400" alt="The tracker and the arrow">
+  <br>
+  <img src="media/builder.webp" width="560" alt="The guide builder">
+</p>
+
+## Features
+
+- **Tracker**: sections, numbered steps, counters. A step finishes by itself when the game says so: a quest accepted or
+  handed in, a kill, an item, a vendor buy, an emote, a place reached, a recipe learned, a skill level... Hover a quest,
+  NPC or item name for its tooltip.
+- **Arrow**: lies flat in the world and turns with you. Green when you head the right way, yellow, orange, red the more
+  you turn away.
+- **Markers**: a small card over the nameplate of the NPC or mob the step is about ("Turn in A Threat Within",
+  "Kill 3/10").
+- **Professions**: one guide for each of the twelve professions, for your side, from your current skill on, with the cheapest
+  recipes at your own auction house (scan it with `/og scan` while the auction house is open).
+- **Guide builder**: write a guide in the game. Type `!` to name a quest, item, NPC, mob, object, zone or spell and the
+  step fills itself in, or press **Record** and play.
+- **Share codes**: Export gives a code that starts with `!OG1!`. Anyone with the addon can import it.
+- **Light and dark** look.
+
+## Use a guide from the website
+
+1. Copy the code of a guide on [openguide.markg.app](https://openguide.markg.app).
+2. In the game type `/og import`, paste it and press Import.
+3. Open `/og`, pick the guide and press Start.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `/og` | The guide list |
+| `/og import` | Import a share code |
+| `/og build` | The guide builder (`/og build help` lists its commands) |
+| `/og stop` | Stop the guide |
+| `/og arrow`, `/og arrow reset` | Hide or show the arrow, put it back in its place |
+| `/og pin` | The map pin on or off |
+| `/og highlight`, `/og highlight plates` | The markers on or off, the nameplates they need |
+| `/og scan` | Read the auction house prices (with the auction house open, then `/reload`) |
+| `/og dark`, `/og light` | The look |
+
+## Install
+
+From CurseForge, or by hand: put both folders of the zip, `OpenGuide` and `OpenGuide_BuilderData`, into
+`_forever_/Interface/AddOns`. `OpenGuide_BuilderData` holds the names the builder suggests; it loads only when you
+open the builder.
+
+## Good to know
+
+- Profession guides are calculated from the game's data. How many crafts a skill level takes is an estimate.
+- A guide is data, never code: an imported guide can only show text and use a short list of harmless commands.
+- The markers need nameplates. The addon does not change that setting by itself.
+
+## For developers
+
+- The guide format and the share code: [docs/format.md](docs/format.md), with a decoder and encoder in Python,
+  `tools/og_code.py`.
+- Tests: `tools/test.sh` (needs luajit and Python 3)
+- Release: set `## Version` in `OpenGuide/OpenGuide.toc`, add the section to `CHANGELOG.md`, tag `v<version>`. The workflow
+  builds the zip, makes the GitHub release and uploads it to CurseForge.
+
+## Licence and credits
+
+MIT, see [LICENSE](LICENSE). The libraries, fonts and icons of others keep their own licences:
+[LICENSE-THIRD-PARTY.md](LICENSE-THIRD-PARTY.md). World of Warcraft and its names are trademarks of Blizzard
+Entertainment. This addon is not affiliated with or endorsed by Blizzard.

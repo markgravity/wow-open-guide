@@ -1,0 +1,15 @@
+## Interface: 16001, 16002, 16003, 16100, 16101, 16200
+## Title: Open Guide - builder data
+## IconTexture: Interface\AddOns\OpenGuide\Media\logo
+## Notes: Names of quests, items, NPCs, objects, zones and spells for the guide builder's tags. Loaded only when the builder opens.
+## Author: markg
+## Version: 1.60.1.71346
+## LoadOnDemand: 1
+## Dependencies: OpenGuide
+
+quest.lua
+item.lua
+creature.lua
+object.lua
+zone.lua
+spell.lua
