@@ -1,5 +1,6 @@
 -- Built-in guide: the Northshire Abbey starter quests. Ids and places come from Forever's own world database
 -- (quest 15 opens only after 7 is turned in, and 7 after 783; Deputy Willem 823, Marshal McBride 197, Kobold Vermin 6, Kobold Worker 257).
+if OpenGuide.Game.key ~= "forever" then return end
 local M = 1429 -- Elwynn Forest map (Northshire Valley sits in its north-west)
 OpenGuide.Library.Add({
   v = 1, id = "northshire-kobold-camp", title = "Northshire: Kobold Camp Cleanup", author = "Open Guide", faction = "Alliance", minLevel = 1,

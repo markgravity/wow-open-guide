@@ -455,6 +455,7 @@ end
 
 -- register every profession of Data.lua; built on first use (the saved prices are loaded by then)
 GF.Library.Lazy(function()
+  if not next(GF.Data.skills) then return end -- no profession data for this version of the game
   local d = OpenGuideDB
   local faction = UnitFactionGroup and UnitFactionGroup("player")
   if faction ~= "Alliance" and faction ~= "Horde" then faction = nil end

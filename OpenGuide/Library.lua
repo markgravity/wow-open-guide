@@ -1,4 +1,4 @@
--- Open Guide: the guides the player can pick: built-in ones (Guides/*.lua register here) and imported ones (saved variables).
+-- Open Guide: the guides the player can pick: built-in ones (Games/<version>/Guides/*.lua register here) and imported ones (saved variables).
 OpenGuide = OpenGuide or {}
 local GF = OpenGuide
 local L = { builtin = {}, order = {} }

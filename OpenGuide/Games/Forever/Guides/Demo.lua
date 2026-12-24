@@ -1,6 +1,7 @@
 -- Built-in demo guide: it shows every kind of step and how sections work. The first quests of a start zone are not stable ids
 -- across rulesets, so the quest / mob ids here are examples only: step through it with Next or by clicking a step.
 -- The `manual` steps here are pages to read (nothing happens in the game that could finish them), so they keep the Next button.
+if OpenGuide.Game.key ~= "forever" then return end
 OpenGuide.Library.Add({
   v = 1, id = "demo-how-it-works", title = "Demo: how a guide works", author = "Open Guide",
   desc = "A tour of the tracker in three sections: what a step looks like, the kinds of steps that finish by themselves, and how to get around. Make your own guides and share them as a code.",

@@ -2,9 +2,9 @@
 
 <img src="docs/logo.png" width="96" alt="Open Guide logo">
 
-Step-by-step guides inside **WoW Forever**. Pick a guide, and the tracker walks you through it: the steps tick
-themselves off as you play, an arrow points the way, and the people you need are marked. Make your own guides in the
-game and share them as a code.
+Step-by-step guides inside **World of Warcraft**, for **WoW Forever** so far. Pick a guide, and the tracker walks you
+through it: the steps tick themselves off as you play, an arrow points the way, and the people you need are marked. Make
+your own guides in the game and share them as a code.
 
 More guides, free to copy: **[wowopenguide.com](https://wowopenguide.com)**.
 

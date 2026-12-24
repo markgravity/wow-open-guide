@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0 (not released yet)
+
+- The addon knows which version of World of Warcraft it runs in. It works in WoW Forever, as before; a guide for another version is refused with a clear message instead of leading you to the wrong places.
+
 ## 1.1.0
 
 - Parts: one guide can hold several small ones, for example "15 Secret Pets". Pick any part in the tracker; each has its own steps and progress. The builder makes them with "+ Part".

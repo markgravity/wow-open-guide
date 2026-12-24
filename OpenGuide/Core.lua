@@ -1,6 +1,8 @@
 -- Open Guide: namespace, saved variables, profession helpers.
 OpenGuide = OpenGuide or {}
 local GF = OpenGuide
+-- professions of this version of the game: Games/<version>/Data.lua fills it
+GF.Data = GF.Data or { recipes = {}, items = {}, vendors = {}, trainers = {}, learn = {}, soldBy = {}, limited = {}, ranks = {}, skills = {}, nodes = {}, fishing = {}, start = {} }
 
 GF.LINES = { [129] = "First Aid", [164] = "Blacksmithing", [165] = "Leatherworking", [171] = "Alchemy", [182] = "Herbalism", [185] = "Cooking",
   [186] = "Mining", [197] = "Tailoring", [202] = "Engineering", [333] = "Enchanting", [356] = "Fishing", [393] = "Skinning" }
@@ -195,6 +197,11 @@ end)
 
 SLASH_OPENGUIDE1 = "/og"
 SLASH_OPENGUIDE2 = "/openguide"
+if not GF.Game.ready then
+  local ev = CreateFrame("Frame")
+  ev:RegisterEvent("PLAYER_LOGIN")
+  ev:SetScript("OnEvent", function() GF.Print(("works in %s for now, not in %s."):format(GF.ReadyGames(), GF.Game.name)) end)
+end
 SLASH_OPENGUIDE3 = "/gpf"          -- the addon's old name (Guide Path Forever)
 SlashCmdList["OPENGUIDE"] = function(raw)
   raw = strtrim(raw or "")

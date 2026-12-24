@@ -18,7 +18,7 @@ local noop = function() end
 CreateFrame = function() return setmetatable({}, { __index = function() return noop end }) end
 strsplit = function(sep, s) local t = {}; for p in (s .. sep):gmatch("(.-)" .. sep) do t[#t + 1] = p end; return unpack(t) end
 SlashCmdList = {}
-for _, f in ipairs({ "Libs/LibStub.lua", "Libs/LibDeflate.lua", "Libs/LibSerialize.lua", "Core.lua", "Guide.lua", "Library.lua", "Share.lua", "Runner.lua" }) do dofile("OpenGuide/" .. f) end
+for _, f in ipairs({ "Libs/LibStub.lua", "Libs/LibDeflate.lua", "Libs/LibSerialize.lua", "Game.lua", "Core.lua", "Guide.lua", "Library.lua", "Share.lua", "Runner.lua" }) do dofile("OpenGuide/" .. f) end
 local GF = OpenGuide
 -- plain data -> JSON (arrays are tables whose keys are 1..n)
 local function json(v)
@@ -42,7 +42,7 @@ local function json(v)
 end
 local mode = arg[1]
 if mode == "encode" then
-  for _, file in ipairs({ "Demo.lua", "Northshire.lua", "Chicken.lua" }) do dofile("OpenGuide/Guides/" .. file) end
+  for _, file in ipairs({ "Demo.lua", "Northshire.lua", "Chicken.lua" }) do dofile("OpenGuide/Games/Forever/Guides/" .. file) end
   for _, id in ipairs(GF.Library.order) do
     local g = GF.Library.builtin[id]
     print(GF.Share.Encode(g)); print(json(g))

@@ -8,13 +8,13 @@ local frame = setmetatable({}, { __index = function() return noop end })
 CreateFrame = function() return frame end
 strsplit = function(sep, s) local t = {}; for p in (s .. sep):gmatch("(.-)" .. sep) do t[#t + 1] = p end; return unpack(t) end
 strmatch = string.match; SlashCmdList = {}
-for _, f in ipairs({ "Libs/LibStub.lua", "Libs/LibDeflate.lua", "Libs/LibSerialize.lua", "Core.lua", "Guide.lua", "Library.lua", "Share.lua", "Runner.lua", "Highlight.lua" }) do dofileAddon(f) end
+for _, f in ipairs({ "Libs/LibStub.lua", "Libs/LibDeflate.lua", "Libs/LibSerialize.lua", "Game.lua", "Core.lua", "Guide.lua", "Library.lua", "Share.lua", "Runner.lua", "Highlight.lua" }) do dofileAddon(f) end
 local GF = OpenGuide
 
 local fails, n = 0, 0
 local function Builtin(file) -- a built-in guide file must register (the library rejects an invalid one)
   local before = #GF.Library.order
-  dofile("OpenGuide/Guides/" .. file)
+  dofile("OpenGuide/Games/Forever/Guides/" .. file)
   return #GF.Library.order == before + 1
 end
 local function check(cond, msg) n = n + 1; if not cond then fails = fails + 1; print("FAIL: " .. msg) end end
@@ -378,7 +378,7 @@ do
   check(#a.lines == 5 and #shown == 3 and shown[1] == "Accept |cffffd100Q1|r" and shown[3]:find("+3 more", 1, true), "five lines: two and '+3 more'")
   check(count(H.Acts(nil)) == 0 and count(H.Acts({ text = "x" }, {})) == 0, "no step / no targets: nothing")
   -- the built-in guides: every step with a unit gives lines without an error
-  dofile("OpenGuide/Guides/Northshire.lua"); dofile("OpenGuide/Guides/Chicken.lua")
+  dofile("OpenGuide/Games/Forever/Guides/Northshire.lua"); dofile("OpenGuide/Games/Forever/Guides/Chicken.lua")
   local want = {
     ["westfall-chicken-pet"] = { "Buy {i:Special Chicken Feed}", "{q:/chicken} until friendly", "Accept {q:CLUCK!}", "{q:/cheer} at it", "Turn in {q:CLUCK!}" },
     ["northshire-kobold-camp"] = { "Accept {q:A Threat Within}", "Turn in {q:A Threat Within}", "Accept {q:Kobold Camp Cleanup}", "Kill", "Turn in {q:Kobold Camp Cleanup}", "Kill", "Turn in {q:Investigate Echo Ridge}" },
@@ -425,7 +425,7 @@ do
   check(ic("x", { type = "arrive" }, { at = { map = 1, x = 1, y = 1 } }) == "go", "arrive")
   check(G.Icon({ text = "Kill and loot", goals = { { type = "kill", npc = 6 }, { type = "item", id = 1 } } }) == "fight", "goals: the first goal")
   -- every step of the built-in guides has a picture
-  for _, file in ipairs({ "Demo.lua", "Northshire.lua", "Chicken.lua" }) do dofile("OpenGuide/Guides/" .. file) end
+  for _, file in ipairs({ "Demo.lua", "Northshire.lua", "Chicken.lua" }) do dofile("OpenGuide/Games/Forever/Guides/" .. file) end
   local seen = {}
   for _, id in ipairs(GF.Library.order) do
     for i, s in ipairs(GF.Library.Get(id).steps) do
@@ -650,12 +650,12 @@ do
   check(H.Wanted(s3, st3)[6] == "kill" and H.Wanted(s3, st3)[257] == nil, "... and only the open one is wanted")
   w.obj[7][1][1] = 10; R.Evaluate(); check(at(2), "both objectives full: step done")
   w.obj = {}
-  local ns = (function() dofile("OpenGuide/Guides/Northshire.lua"); local g = GF.Library.Get("northshire-kobold-camp"); GF.Library.builtin, GF.Library.order = {}, {}; return g.steps end)()
+  local ns = (function() dofile("OpenGuide/Games/Forever/Guides/Northshire.lua"); local g = GF.Library.Get("northshire-kobold-camp"); GF.Library.builtin, GF.Library.order = {}, {}; return g.steps end)()
   check(ns[4].goals[1].quest == 7 and ns[4].goals[1].npc == 6 and ns[6].goals[1].quest == 15 and ns[6].goals[1].npc == 257, "Northshire: the kobold kills are quest objectives")
   check(ns[5].goals[1].state == "turnin" and ns[5].goals[2].id == 15, "Northshire: Echo Ridge is accepted after the first quest is turned in")
 
   -- the built-in guides wait for Next only on pages to read
-  for _, file in ipairs({ "Demo.lua", "Northshire.lua", "Chicken.lua" }) do dofile("OpenGuide/Guides/" .. file) end
+  for _, file in ipairs({ "Demo.lua", "Northshire.lua", "Chicken.lua" }) do dofile("OpenGuide/Games/Forever/Guides/" .. file) end
   local manual = {}
   for _, id in ipairs(GF.Library.order) do
     for i, st in ipairs(GF.Library.Get(id).steps) do
@@ -680,7 +680,7 @@ do
 end
 -- profession routes are guides of the list (2026-12-19: no planner window)
 do
-  for _, f in ipairs({ "Data.lua", "Planner.lua", "Skinning.lua", "Route.lua", "Professions.lua" }) do dofileAddon(f) end
+  for _, f in ipairs({ "Games/Forever/Data.lua", "Planner.lua", "Skinning.lua", "Route.lua", "Professions.lua" }) do dofileAddon(f) end
   local lw = GF.ProfGuides.Build(165, { faction = "Alliance" })
   local ok, err = GF.Guide.Validate(lw)
   check(ok, "leatherworking guide valid: " .. tostring(err))

@@ -168,6 +168,7 @@ end
 -- A section bar names the next step; one with no step under it is left out.
 function D.Compile(d)
   local g = { v = G.VERSION, id = d.id, title = d.title or "", steps = {} }
+  if GF.Game.key ~= "forever" and GF.Games[GF.Game.key] then g.game = GF.Game.key end -- absent = WoW Forever
   if not Blank(d.author) then g.author = d.author end
   if not Blank(d.desc) then g.desc = d.desc end
   if d.faction and d.faction ~= "both" then g.faction = d.faction end

@@ -2,6 +2,7 @@
 -- (Farmer Saldean 233, Chicken 620, Special Chicken Feed 11109, Farm Chicken Egg object 161513, Chicken Egg 11110). Checked in the
 -- Forever client 2026-12-18: /chicken on a Chicken turns it friendly after about ten tries, CLUCK! completes with the feed in the bags,
 -- and /cheer at the chicken makes it peck at the feed. No step waits for the Next button: the /cheer step is an `emote` (2026-12-19). The egg after the hand-in follows the classic guides (warcraft.wiki.gg "Westfall Chicken").
+if OpenGuide.Game.key ~= "forever" then return end
 local M = 1436 -- Westfall
 local FARM = { map = M, x = 55.9, y = 31.1, r = 4 }
 OpenGuide.Library.Add({

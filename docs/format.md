@@ -40,6 +40,7 @@ A guide is plain data: numbers, strings, lists and maps. Never code. Written her
 | `minLevel` | number | optional |
 | `tags` | list of strings | optional, up to 8, each up to 30 bytes |
 | `icon` | number | optional, a client icon file id for the guide list |
+| `game` | string | optional (addon 1.2): the version of World of Warcraft the guide is for: `forever`, `retail`, `era`, `tbc`, `mop`. Absent = `forever`; only WoW Forever is supported so far. The addon refuses a guide for another version than the one it runs in. **Leave it out for WoW Forever**: older addons do not know the field. |
 
 Any other field makes the guide invalid. String lengths are counted in **bytes of UTF-8** (Lua's `#`). Numbers must be finite
 and between -1e9 and 1e9.

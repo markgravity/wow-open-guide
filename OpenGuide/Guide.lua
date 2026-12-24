@@ -184,10 +184,16 @@ end
 function G.Validate(g)
   if type(g) ~= "table" then return false, "not a guide" end
   if g.v ~= G.VERSION then return false, (type(g.v) == "number" and g.v > G.VERSION) and "made by a newer version of the addon" or "unknown guide version" end
-  local keys = { v = 1, id = 1, title = 1, author = 1, faction = 1, minLevel = 1, tags = 1, steps = 1, desc = 1, icon = 1 }
+  local keys = { v = 1, id = 1, title = 1, author = 1, faction = 1, minLevel = 1, tags = 1, steps = 1, desc = 1, icon = 1, game = 1 }
   for k in pairs(g) do if not keys[k] then return false, "unknown field " .. tostring(k) end end
   if not (type(g.id) == "string" and g.id:match("^[%w%-_]+$") and #g.id <= 60) then return false, "bad id" end
   if not str(g.title, G.MAX_TITLE) or g.title == "" then return false, "title missing or too long" end
+  -- `game`: the version of WoW a guide is for (a key of Game.lua), absent = WoW Forever. Quests, NPCs and places have other ids in another one
+  local game = g.game == nil and "forever" or g.game
+  if game ~= GF.Game.key then
+    local known = type(game) == "string" and GF.Games[game]
+    return false, known and ("this guide is for " .. known.name .. ", you play " .. GF.Game.name) or "made for a version of the game this addon does not know"
+  end
   if g.author ~= nil and not str(g.author, 60) then return false, "author too long" end
   if g.desc ~= nil and not str(g.desc, 600) then return false, "description too long" end
   if g.faction ~= nil and g.faction ~= "both" and g.faction ~= "Alliance" and g.faction ~= "Horde" then return false, "bad faction" end

@@ -9,5 +9,5 @@ C_AuctionHouse = nil
 time = os.time
 strtrim = function(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
 print_ = print
-for _, f in ipairs({ "Data", "Planner", "Skinning", "Route" }) do dofile("OpenGuide/" .. f .. ".lua") end
+for _, f in ipairs({ "Game", "Games/Forever/Data", "Planner", "Skinning", "Route" }) do dofile("OpenGuide/" .. f .. ".lua") end
 return OpenGuide

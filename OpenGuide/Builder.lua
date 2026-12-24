@@ -156,8 +156,10 @@ end
 local function LoadData()
   if B.dataTried then return end
   B.dataTried = true
+  local names = GF.Game.names
+  if not names then return end
   Try(function()
-    if C_AddOns and C_AddOns.LoadAddOn then C_AddOns.LoadAddOn("OpenGuide_BuilderData") elseif LoadAddOn then LoadAddOn("OpenGuide_BuilderData") end
+    if C_AddOns and C_AddOns.LoadAddOn then C_AddOns.LoadAddOn(names) elseif LoadAddOn then LoadAddOn(names) end
   end)
 end
 function B.HasData() return T.HasData("item") end

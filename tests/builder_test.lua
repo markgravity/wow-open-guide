@@ -8,7 +8,7 @@ local frame = setmetatable({}, { __index = function() return noop end })
 CreateFrame = function() return frame end
 strsplit = function(sep, s) local t = {}; for p in (s .. sep):gmatch("(.-)" .. sep) do t[#t + 1] = p end; return unpack(t) end
 strmatch = string.match; SlashCmdList = {}
-for _, f in ipairs({ "Libs/LibStub.lua", "Libs/LibDeflate.lua", "Libs/LibSerialize.lua", "Core.lua", "Guide.lua", "Library.lua", "Share.lua", "Runner.lua", "Draft.lua", "Tags.lua" }) do dofileAddon(f) end
+for _, f in ipairs({ "Libs/LibStub.lua", "Libs/LibDeflate.lua", "Libs/LibSerialize.lua", "Game.lua", "Core.lua", "Guide.lua", "Library.lua", "Share.lua", "Runner.lua", "Draft.lua", "Tags.lua" }) do dofileAddon(f) end
 local GF = OpenGuide
 local D, G = GF.Draft, GF.Guide
 
@@ -132,7 +132,7 @@ end
 do
   for _, file in ipairs({ "Chicken.lua", "Northshire.lua", "Demo.lua" }) do
     local before = #GF.Library.order
-    dofile("OpenGuide/Guides/" .. file)
+    dofile("OpenGuide/Games/Forever/Guides/" .. file)
     local g = GF.Library.builtin[GF.Library.order[before + 1]]
     local d = D.FromGuide(g)
     local back = D.Compile(d)

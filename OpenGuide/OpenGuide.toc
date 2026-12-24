@@ -1,7 +1,7 @@
 ## Interface: 16001, 16002, 16003, 16100, 16101, 16200
 ## Title: Open Guide
 ## IconTexture: Interface\AddOns\OpenGuide\Media\logo
-## Notes: Step-by-step guides for WoW Forever (quests, pets, professions) with a tracker, a world arrow and share codes.
+## Notes: Step-by-step guides (quests, pets, professions) with a tracker, a world arrow and share codes. For WoW Forever.
 ## Author: markg
 ## Version: 1.1.0
 ## X-Website: https://wowopenguide.com
@@ -13,6 +13,7 @@ Libs\LibStub.lua
 Libs\LibDeflate.lua
 Libs\LibSerialize.lua
 
+Game.lua
 Core.lua
 Guide.lua
 Library.lua
@@ -20,19 +21,20 @@ Share.lua
 Draft.lua
 Tags.lua
 Runner.lua
-Data.lua
+Games\Forever\Data.lua
 Planner.lua
 Skinning.lua
 Prices.lua
 Route.lua
 Professions.lua
 Scenes.lua
+Games\Forever\Maps.lua
 Tracker.lua
 Arrow.lua
 Highlight.lua
 Picker.lua
 MapPick.lua
 Builder.lua
-Guides\Demo.lua
-Guides\Northshire.lua
-Guides\Chicken.lua
+Games\Forever\Guides\Demo.lua
+Games\Forever\Guides\Northshire.lua
+Games\Forever\Guides\Chicken.lua

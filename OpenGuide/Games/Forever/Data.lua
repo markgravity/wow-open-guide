@@ -2,6 +2,7 @@
 -- recipe = { line, name, item (0 = an enchant), count, orange, yellow, grey, source, skill, level, taughtByItem, {reagent, count, ...}, cost = the trainer's price, cd = 1: more than a minute of cooldown, at = the place it needs, far = 1: that place is not in the open world, tools = { item, ... } }
 -- source: 0 known from the start, 1 a trainer, 2 an item (skill = what it asks for when anybody can buy it, else 0), 3 a quest or a drop
 -- items = { name, vendor price, sell price, 1 = a vendor always has it, estimated price (0 = nobody sells it) }
+if OpenGuide.Game.key ~= "forever" then return end
 local GF = OpenGuide
 GF.Data = { build = "1.60.1.71346",
 skills = { [164] = "Blacksmithing", [165] = "Leatherworking", [171] = "Alchemy", [197] = "Tailoring", [202] = "Engineering", [333] = "Enchanting", [185] = "Cooking", [129] = "First Aid", [182] = "Herbalism", [186] = "Mining", [356] = "Fishing", [393] = "Skinning" },

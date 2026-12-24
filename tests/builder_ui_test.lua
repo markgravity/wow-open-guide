@@ -110,8 +110,8 @@ ShowUIPanel = function(fr) fr:Show() end; HideUIPanel = function(fr) fr:Hide() e
 local popup
 StaticPopup_Show = function(which) popup = StaticPopupDialogs[which] end
 
-for _, file in ipairs({ "Libs/LibStub.lua", "Libs/LibDeflate.lua", "Libs/LibSerialize.lua", "Core.lua", "Guide.lua", "Library.lua", "Share.lua", "Draft.lua", "Tags.lua", "Runner.lua",
-  "Scenes.lua", "Tracker.lua", "Picker.lua", "MapPick.lua", "Builder.lua", "Guides/Chicken.lua" }) do dofile("OpenGuide/" .. file) end
+for _, file in ipairs({ "Libs/LibStub.lua", "Libs/LibDeflate.lua", "Libs/LibSerialize.lua", "Game.lua", "Core.lua", "Guide.lua", "Library.lua", "Share.lua", "Draft.lua", "Tags.lua", "Runner.lua",
+  "Scenes.lua", "Games/Forever/Maps.lua", "Tracker.lua", "Picker.lua", "MapPick.lua", "Builder.lua", "Games/Forever/Guides/Chicken.lua" }) do dofile("OpenGuide/" .. file) end
 local GF = OpenGuide
 GF.Arrow = { On = function() return false end }; GF.Highlight = { On = function() return false end }
 local B, D, G = GF.Builder, GF.Draft, GF.Guide
@@ -531,6 +531,9 @@ do
   bad(function(c) c.steps[6].part = "Cat" end, "same name")
   bad(function(c) c.steps[1].part = "a|b" end, "bad part name")
   bad(function(c) c.steps[1].part = "" end, "bad part name")
+  local other = D.Copy(g); other.game = "forever"; check(G.Validate(other), "a guide for this version of the game")
+  bad(function(c) c.game = "era" end, "for Classic Era, you play WoW Forever")
+  bad(function(c) c.game = "xyz" end, "does not know"); bad(function(c) c.game = 5 end, "does not know"); bad(function(c) c.game = {} end, "does not know")
   local list = G.Parts(g)
   check(#list == 3 and list[2].name == "Bear" and list[2].from == 3 and list[2].to == 5, "three parts")
   check(#G.Parts({ steps = { M("x") } }) == 0, "no parts in an ordinary guide")
