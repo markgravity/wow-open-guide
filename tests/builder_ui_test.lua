@@ -597,6 +597,11 @@ do
   check(#parts == 3 and parts[1].name == "Bear" and parts[1].steps == 1, "a part outlives its first section")
   D.RemovePart(d, 1); check(#D.Parts(d) == 2 and G.Validate(D.Compile(d)), "delete a part")
 
+  d = D.FromGuide(g)
+  local nos = {}
+  for i, row in ipairs(d.rows) do if row.kind == "step" then nos[#nos + 1] = D.StepNo(d, i) end end
+  check(table.concat(nos, " ") == "1 2 1 2 3 1", "steps are numbered inside their part: " .. table.concat(nos, " "))
+
   -- the builder
   local cmd = function(t) SlashCmdList["OPENGUIDE"]("build " .. t) end
   cmd("new! Pets by zone"); cmd("note first"); cmd("part Westfall cat")
@@ -607,7 +612,7 @@ do
   cmd("gopart 1"); cmd("section More"); cmd("note fourth"); cmd("partname Elwynn boar")
   local c = D.Compile(dr)
   check(c.steps[1].part == "Elwynn boar" and c.steps[2].section == "More" and c.steps[3].part == "Westfall cat" and #c.steps == 4, "a section goes to the end of its part")
-  check(OpenGuideBuilderPart._shown and OpenGuideBuilderPart._text:find("1/2 Elwynn boar", 1, true), "the button names the part")
+  check(OpenGuideBuilderPart._shown and OpenGuideBuilderPart._text:find("1/2  Elwynn boar", 1, true), "the button names the part")
   cmd("part Westfall cat"); check(D.Parts(dr)[3].name == "Westfall cat 2", "names stay apart")
   cmd("delpart"); check(#D.Parts(dr) == 2, "an empty part goes at once")
   cmd("test 3"); check(R.Guide().title == "Westfall cat" and R.Index() == 1, "a test starts in the right part"); cmd("stop")

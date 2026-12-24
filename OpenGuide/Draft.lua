@@ -587,6 +587,17 @@ function D.AddSection(d, name, part)
   return tab and tab + 1 or #D.Tabs(d)
 end
 
+-- the number a player sees at step row i: counted inside its part
+function D.StepNo(d, i)
+  local n = 0
+  for k = i, 1, -1 do
+    local row = d.rows[k]
+    if not row then return end
+    if row.kind == "step" then n = n + 1 elseif row.part then break end
+  end
+  return n
+end
+
 -- parts: the section row that starts one carries its name. { name, row, first = its first tab, last = its last row, steps = how many }
 function D.Parts(d)
   local list = {}

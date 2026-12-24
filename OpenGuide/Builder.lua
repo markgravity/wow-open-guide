@@ -1341,7 +1341,7 @@ function B.RowMenu(i)
   end
   items[#items + 1] = { text = "Test from here", value = "test" }
   items[#items + 1] = { text = S.Hex.RED .. "Delete|r", value = "delete" }
-  Menu(nil, "Step " .. tostring(stepOf[i] or ""), items, function(v)
+  Menu(nil, "Step " .. tostring(D.StepNo(d, i) or ""), items, function(v)
     if type(v) == "table" then return B.MoveToSection(v[2], i) end
     if v == "test" then return B.Test(stepOf[i]) end
     if v == "edit" then return B.Select(i) end
@@ -1719,10 +1719,12 @@ function B.Refresh(keepScroll)
     local p, bad = plist[pk], false
     for _, q in ipairs(plist) do bad = bad or errs[q.row] ~= nil end
     f.tabMeasure = f.tabMeasure or f.tabbar:CreateFontString(nil, "OVERLAY", "OpenGuideSmall")
-    f.tabMeasure:SetText(p.name); f.tabMeasure:Hide()
-    partW = math.max(70, math.min(150, (f.tabMeasure:GetStringWidth() or 40) + 48))
+    local label = (bad and S.Hex.RED .. "! |r" or "") .. ("%d/%d  %s"):format(pk, #plist, p.name)
+    f.tabMeasure:SetText(label); f.tabMeasure:Hide()
+    partW = math.max(70, math.min(180, (f.tabMeasure:GetStringWidth() or 40) + 26))
     f.partBtn:SetWidth(partW)
-    f.partBtn:SetText((bad and S.Hex.RED .. "! |r" or "") .. ("%d/%d %s"):format(pk, #plist, p.name))
+    f.partBtn.t:SetWidth(partW - 16); f.partBtn.t:SetWordWrap(false)
+    f.partBtn:SetText(label)
     partW = partW + 4
   end
   local room = CW - 30 - 6 - 52 - partW
@@ -1795,7 +1797,7 @@ function B.Refresh(keepScroll)
       r.idx = i
       r:SetAlpha(1)
       r:ClearAllPoints(); r:SetPoint("TOPLEFT", f.content, "TOPLEFT", 0, y)
-      S.Mark(r, stepOf[i], g.steps[stepOf[i]], false, false)
+      S.Mark(r, D.StepNo(d, i), g.steps[stepOf[i]], false, false)
       if errs[i] then r.disc:SetVertexColor(1, .45, .38) end -- this step has a mistake
       S.SetText(r.text, (row.text and row.text ~= "") and G.Render((row.text:gsub("|", "")), S.light) or S.Hex.FAINT .. "(no text)|r")
       local sub = SubLine(row, errs[i], row.open)
@@ -1841,7 +1843,7 @@ function B.Refresh(keepScroll)
   local row = s.sel and d.rows[s.sel]
   if row then
     local refs = T.RowRefs(row)
-    f.form.no:SetText(stepOf[s.sel])
+    f.form.no:SetText(D.StepNo(d, s.sel))
     local action = T.ACTION[T.ActionOf(row)]
     f.actBtn.label = action.label
     S.Glyph(f.actBtn.icon, row.icon or action.icon or G.Icon(g.steps[stepOf[s.sel]]))
