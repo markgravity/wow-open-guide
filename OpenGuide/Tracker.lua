@@ -7,7 +7,8 @@ local GF = OpenGuide
 local T = {}
 GF.Tracker = T
 
-local W, PAD, MAX_ROWS, MENU_ROWS = 372, 10, 6, 12
+local W, PAD, MENU_ROWS = 372, 10, 12
+local MAX_H, KEEP_BELOW, FOOT = 430, 96, 36 -- the panel's largest height, what it leaves free at the bottom of the screen for the action bars, its footer
 local TOP, TEXT_X = 96, 76 -- first row, step text
 local ROW_W = W - 2 * PAD
 local WHITE = "Interface\\Buttons\\WHITE8x8"
@@ -612,6 +613,13 @@ local function GotoSection(delta)
   if sec then GF.Run.Goto(sec.from) end
 end
 
+-- how high the panel may get: it stops above the action bars. In its own units (the player can scale it)
+local function Room()
+  local scale, top = f:GetScale() or 1, f:GetTop()
+  if type(top) ~= "number" then return MAX_H end
+  return math.min(MAX_H, top - KEEP_BELOW / scale)
+end
+
 function T.Create()
   if f then return f end
   f = CreateFrame("Frame", "OpenGuideTracker", UIParent, "BackdropTemplate")
@@ -635,7 +643,7 @@ function T.Create()
       self:SetScale(s)
       UI().trackerPos = { left * old / s, top * old / s }
       Place(); PlaceAct()
-    else
+    elseif d > 0 or not T.atEnd then
       T.scroll = (T.scroll or 0) - d
       T.Refresh()
     end
@@ -937,30 +945,41 @@ function T.Refresh()
   local sw = 11 + math.min(room, f.secName:GetStringWidth()) + extra - 8
   f.sign.Set(sw, band); f.sec:SetWidth(sw + 13)
 
-  for _, r in ipairs(rows) do r:Hide() end
-  local y, used = -TOP, 0
-  local from, to = sec.from, sec.to
-  local hidden = 0
-  if UI().trackerMin then
-    from, to = idx, math.min(idx, n)
-  elseif total > MAX_ROWS then
-    -- a window on a long section: one done step above the current one, the rest below; the wheel moves it
-    local first = math.max(sec.from, math.min(idx - 1, sec.to - MAX_ROWS + 1))
-    local maxOff, minOff = sec.to - MAX_ROWS + 1 - first, sec.from - first
-    T.scroll = math.max(minOff, math.min(maxOff, T.scroll or 0))
+  -- the steps that fit: one done step above the current one, the rest below; the wheel moves the window
+  local room, stop = Room() - FOOT, sec.to
+  if UI().trackerMin then stop = math.min(idx, n) end
+  local function Lay(from) -- lays out the steps from this one on; returns the last one that fits, and where it ends
+    for _, r in ipairs(rows) do r:Hide() end
+    local y, last = -TOP, from - 1
+    for i = from, stop do
+      local k = i - from + 1
+      rows[k] = rows[k] or Row(k)
+      local r = rows[k]
+      r:ClearAllPoints(); r:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, y)
+      Fill(r, i, g.steps[i], i == idx, i < idx, i == idx and curDone)
+      if k > 1 and r:GetHeight() - y > room then r:Hide() break end
+      r:Show()
+      y, last = y - r:GetHeight() - S.STEP_GAP, i
+    end
+    return last, y
+  end
+  local from = idx
+  if not UI().trackerMin then
+    local first = math.max(sec.from, math.min(idx - 1, sec.to))
+    T.scroll = math.max(sec.from - first, math.min(sec.to - first, T.scroll or 0))
     from = first + T.scroll
-    to = from + MAX_ROWS - 1
-    hidden = total - MAX_ROWS
   end
-  for i = from, to do
-    used = used + 1
-    rows[used] = rows[used] or Row(used)
-    local r = rows[used]
-    r:ClearAllPoints(); r:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, y)
-    Fill(r, i, g.steps[i], i == idx, i < idx, i == idx and curDone)
-    r:Show()
-    y = y - r:GetHeight() - S.STEP_GAP
+  local last, y = Lay(from)
+  if not UI().trackerMin and T.scroll == 0 then
+    if last < idx and idx <= sec.to then from = idx; last, y = Lay(from) end -- the current step is always in view
+    while last == sec.to and from > sec.from do -- near the end of a section: fill the panel with done steps
+      local l2, y2 = Lay(from - 1)
+      if l2 < sec.to then last, y = Lay(from) break end
+      from, last, y = from - 1, l2, y2
+    end
   end
+  T.atEnd = last >= sec.to
+  local hidden = UI().trackerMin and 0 or total - (last - from + 1)
   f.road.Set(74, -y - S.STEP_GAP)
   -- footer
   local doneSteps = math.min(idx - 1 + (curDone and 1 or 0), n)
