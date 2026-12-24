@@ -6,7 +6,7 @@ Step-by-step guides inside **WoW Forever**. Pick a guide, and the tracker walks 
 themselves off as you play, an arrow points the way, and the people you need are marked. Make your own guides in the
 game and share them as a code.
 
-More guides, free to copy: **[openguide.markg.app](https://openguide.markg.app)**.
+More guides, free to copy: **[wowopenguide.com](https://wowopenguide.com)**.
 
 <p align="center">
   <img src="media/tracker.webp" width="560" alt="The tracker and the arrow">
@@ -35,7 +35,7 @@ More guides, free to copy: **[openguide.markg.app](https://openguide.markg.app)*
 
 ## Use a guide from the website
 
-1. Copy the code of a guide on [openguide.markg.app](https://openguide.markg.app).
+1. Copy the code of a guide on [wowopenguide.com](https://wowopenguide.com).
 2. In the game type `/og import`, paste it and press Import.
 3. Open `/og`, pick the guide and press Start.
 

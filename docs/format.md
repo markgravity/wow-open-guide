@@ -185,7 +185,7 @@ name an entry of those lists, counting from 1. A decoder must support them: the 
 Lua has one number type: `4.0` and `4` are the same value, and a list is a table with keys 1..n. A guide never contains nil
 or mixed tables, but a code **can** contain references to tables: a guide file that uses one table for several steps (the spot of
 the built-in chicken guide) is written that way. A decoder for untrusted codes has to refuse a reference to a table that is still
-being read (a loop) and limit the total size once references are expanded (openguide.markg.app does both).
+being read (a loop) and limit the total size once references are expanded (wowopenguide.com does both).
 
 ### 5.4 Worked example
 
