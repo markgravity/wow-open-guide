@@ -149,7 +149,11 @@ end
 function P.Start(id)
   local run = GF.Char().run
   local from = not (run and run.id == id) and GF.ProfGuides and GF.ProfGuides.StartStep(GF.Library.Get(id)) or nil
-  if GF.Run.Start(id, from) then if f then f:Hide() end end
+  local new = not (run and run.id == id)
+  if GF.Run.Start(id, from) then
+    if f then f:Hide() end
+    if new then GF.Tracker.ShowParts() end -- pick where to begin
+  end
 end
 
 function P.Create()
@@ -234,12 +238,18 @@ function P.Refresh()
     S.SetText(r.sub, Where(g))
     local following, step = cur == g.id, 0
     r.level.Set(not following and g.minLevel and g.minLevel > 1 and ("Level " .. g.minLevel .. "+") or nil)
-    if following then
+    local parts = GF.Guide.Parts(g)
+    if following and parts[1] then
+      local done, k = 0, 1
+      for i, p in ipairs(GF.Run.PartList()) do done = done + p.done; if p.current then k = i end end
+      r.steps.Set(done >= n and "Finished" or ("Part %d of %d"):format(k, #parts))
+      r.prog:SetValue(done / n)
+    elseif following then
       step = math.min(run.step or 1, n + 1)
       r.steps.Set(step > n and "Finished" or ("Step %d of %d"):format(step, n))
       r.prog:SetValue((step - 1) / n)
     else
-      r.steps.Set(("%d steps"):format(n))
+      r.steps.Set(parts[1] and ("%d parts"):format(#parts) or ("%d steps"):format(n))
     end
     r.prog:SetShown(following)
     r.level:ClearAllPoints(); r.level:SetPoint("BOTTOMLEFT", r.band, "BOTTOMLEFT", 9, 8)
@@ -258,7 +268,9 @@ function P.Refresh()
   if g then
     local secs = GF.Guide.Sections(g)
     local meta = { "by " .. (g.author or "no author") .. (GF.Library.Mine(g.id) and " (yours)" or ""), ("%d steps"):format(#g.steps) }
-    if #secs > 1 then meta[#meta + 1] = ("%d sections"):format(#secs) end
+    local parts = GF.Guide.Parts(g)
+    if parts[1] then meta[#meta + 1] = ("%d parts, in any order"):format(#parts)
+    elseif #secs > 1 then meta[#meta + 1] = ("%d sections"):format(#secs) end
     if g.minLevel and g.minLevel > 1 then meta[#meta + 1] = "level " .. g.minLevel .. "+" end
     if g.faction and g.faction ~= "both" then meta[#meta + 1] = g.faction .. " only" end
     S.SetText(f.name, g.title)

@@ -73,7 +73,7 @@ local function ValidAt(a)
   return num(a.map) and num(a.x) and num(a.y) and a.x >= 0 and a.x <= 100 and a.y >= 0 and a.y <= 100
 end
 
-local STEP_KEYS = { macro = true, btn = true, section = true, text = true, at = true, npc = true, mob = true, object = true, item = true, done = true, goals = true, note = true, icon = true }
+local STEP_KEYS = { macro = true, btn = true, part = true, section = true, text = true, at = true, npc = true, mob = true, object = true, item = true, done = true, goals = true, note = true, icon = true }
 
 -- `icon`: the picture of a step (its card in the tracker, the label over its NPC), one name of this set. Optional: without it
 -- G.Icon picks one from what finishes the step and, for a step the player ticks off, from the words of its text.
@@ -136,6 +136,7 @@ function G.ValidMacro(text)
   return n >= 1
 end
 
+function G.ValidPart(name) return str(name, 60) and name ~= "" and not name:find("|", 1, true) end
 function G.ValidateStep(s, i)
   if type(s) ~= "table" then return false, "step " .. i .. ": not a table" end
   for k in pairs(s) do
@@ -147,6 +148,7 @@ function G.ValidateStep(s, i)
   if s.macro ~= nil and not G.ValidMacro(s.macro) then return false, "step " .. i .. ": macro not allowed (only a few safe commands)" end
   if s.btn ~= nil and (not str(s.btn, 14) or s.btn == "" or s.btn:find("|", 1, true)) then return false, "step " .. i .. ": bad button label" end
   if s.section ~= nil and (not str(s.section, 60) or s.section == "" or s.section:find("|", 1, true)) then return false, "step " .. i .. ": bad section name" end
+  if s.part ~= nil and not G.ValidPart(s.part) then return false, "step " .. i .. ": bad part name" end
   if s.at ~= nil and not ValidAt(s.at) then return false, "step " .. i .. ": bad position" end
   if s.icon ~= nil and not (type(s.icon) == "string" and G.ICONS[s.icon]) then return false, "step " .. i .. ": unknown icon" end
   for _, k in ipairs(G.TARGETS) do
@@ -202,6 +204,15 @@ function G.Validate(g)
   for i, s in ipairs(g.steps) do
     local ok, err = G.ValidateStep(s, i)
     if not ok then return false, err end
+  end
+  -- parts: every step is in one, and each has its own name (the player's place in a part is kept under it)
+  local seen = {}
+  for i, s in ipairs(g.steps) do
+    if s.part then
+      if not g.steps[1].part then return false, "step 1 needs a part name too" end
+      if seen[s.part] then return false, "step " .. i .. ": two parts have the same name" end
+      seen[s.part] = true
+    end
   end
   return true
 end
@@ -348,12 +359,37 @@ function G.Plain(text) return (text:gsub("{%a:([^{}]*)}", "%1")) end
 function G.Sections(g)
   local list, of = {}, {}
   for i, s in ipairs(g.steps) do
-    if s.section or #list == 0 then
-      list[#list + 1] = { name = s.section or g.title, from = i, to = i }
+    if s.section or s.part or #list == 0 then
+      list[#list + 1] = { name = s.section or s.part or g.title, from = i, to = i }
     end
     local sec = list[#list]
     sec.to = i
     of[i] = #list
   end
   return list, of
+end
+
+-- Parts: a guide can hold several small guides ("Top 15 pets": one part for each pet). A step with a `part` field starts one. The
+-- player does them in any order; each has its own step numbers and its own progress. Returns { {name=, from=, to=}, ... }, empty
+-- for a guide without parts.
+function G.Parts(g)
+  local list = {}
+  for i, s in ipairs(g.steps) do
+    if s.part then list[#list + 1] = { name = s.part, from = i, to = i }
+    elseif list[1] then list[#list].to = i end
+  end
+  return list
+end
+-- one part as a guide of its own (same id; `whole` = the guide it is from, `part` = its number): what the runner and the tracker work with
+local last, views
+function G.Part(g, k)
+  if last ~= g then last, views = g, {} end
+  if views[k] then return views[k] end
+  local list = G.Parts(g)
+  local p = list[k]
+  if not p then return end
+  local v = { v = g.v, id = g.id, title = p.name, author = g.author, faction = g.faction, minLevel = g.minLevel, tags = g.tags, steps = {}, whole = g, part = k, parts = list }
+  for i = p.from, p.to do v.steps[#v.steps + 1] = g.steps[i] end
+  views[k] = v
+  return v
 end

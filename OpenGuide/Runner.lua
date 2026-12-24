@@ -214,9 +214,19 @@ local function State()
   return c.run
 end
 
+-- the guide being followed. Of a guide with parts: the part the player is in, as a guide of its own (Guide.lua G.Part), so steps
+-- are counted inside the part everywhere. R.Whole() = all of it.
+function R.Whole() local st = State(); return st.id and GF.Library.Get(st.id) or nil end
+local function PartNo(g, st) -- the number of the part the player is in; nil: the guide has none
+  if not g.steps[1].part then return end
+  if st.part then for k, p in ipairs(GF.Guide.Parts(g)) do if p.name == st.part then return k end end end
+  return 1
+end
 function R.Guide()
-  local st = State()
-  return st.id and GF.Library.Get(st.id) or nil
+  local g, st = R.Whole(), State()
+  if not g or not g.steps[1].part then return g end
+  if R.of ~= g or R.ofPart ~= (st.part or "") then R.of, R.ofPart, R.ofView = g, st.part or "", GF.Guide.Part(g, PartNo(g, st)) end
+  return R.ofView
 end
 function R.Index() return State().step or 1 end
 function R.Step() local g = R.Guide(); return g and g.steps[R.Index()], R.Index() end
@@ -442,17 +452,57 @@ function R.Evaluate()
   return moved
 end
 
+-- what the runner remembers of the guide, or of the part it is in
+local PLACE = { "step", "prog", "seen", "gprog", "gseen", "finished", "view", "armed", "base" }
+local function Fresh(st) for _, k in ipairs(PLACE) do st[k] = nil end; st.step, st.prog, st.seen = 1, {}, {} end
+-- go to part k: the place in the part being left is kept (st.parts, by the part's name), the one in part k comes back
+local function Enter(st, list, k)
+  local now = st.part or list[1].name
+  if not list[k] or list[k].name == now then st.part = now; return end
+  local keep, back = {}, st.parts and st.parts[list[k].name]
+  for _, f in ipairs(PLACE) do keep[f] = st[f] end
+  st.parts = st.parts or {}
+  st.parts[now], st.parts[list[k].name] = keep, nil
+  Fresh(st)
+  if back then for _, f in ipairs(PLACE) do st[f] = back[f] end end
+  st.part, st.base = list[k].name, nil
+end
+function R.GoPart(k)
+  local g, st = R.Whole(), State()
+  if not g then return end
+  local list = GF.Guide.Parts(g)
+  if not list[k] then return end
+  Enter(st, list, k)
+  R.Evaluate(); Fire()
+end
+-- how far the player is: a list { name, done, total, current }, one for each part
+function R.PartList()
+  local g, st, out = R.Whole(), State(), {}
+  if not g then return out end
+  local now = PartNo(g, st)
+  for k, p in ipairs(GF.Guide.Parts(g)) do
+    local place, total = k == now and st or st.parts and st.parts[p.name], p.to - p.from + 1
+    out[k] = { name = p.name, total = total, done = place and math.min(total, (place.step or 1) - 1) or 0, current = k == now }
+  end
+  return out
+end
+
+-- from: a step number, counted through the whole guide
 function R.Start(id, from)
   local g = GF.Library.Get(id)
   if not g then return false end
   local st = State()
-  if st.id ~= id then st.id, st.step, st.prog, st.seen, st.gprog, st.gseen, st.finished, st.view, st.armed, st.base = id, 1, {}, {}, nil, nil, nil, nil, nil, nil end
+  if st.id ~= id then st.id, st.part, st.parts = id, nil, nil; Fresh(st) end
+  local list = GF.Guide.Parts(g)
+  if from and list[1] then
+    for k, p in ipairs(list) do if from >= p.from and from <= p.to then Enter(st, list, k); from = from - p.from + 1; break end end
+  end
   if from then st.step = from end
   R.Evaluate(); Fire()
   return true
 end
 
-function R.Stop() local st = State(); st.id, st.step, st.prog, st.seen, st.gprog, st.gseen, st.finished, st.view, st.armed, st.base = nil, nil, nil, nil, nil, nil, nil, nil, nil, nil; Fire() end
+function R.Stop() local st = State(); for _, k in ipairs(PLACE) do st[k] = nil end; st.id, st.part, st.parts = nil, nil, nil; Fire() end
 -- Start over from step i: what the guide counted for steps i and later is forgotten (kills, talks, "friendly"); what the game itself
 -- knows (quests, bags, skill) still counts, so a step whose real condition holds finishes again at once.
 function R.RestartFrom(i)

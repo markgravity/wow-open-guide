@@ -324,7 +324,8 @@ local function Add(row)
   local s = State()
   local d = NeedDraft()
   if row.kind == "section" then
-    s.tab, s.sel = D.AddSection(d, row.name), nil
+    local cur, tabs = TabNow()
+    s.tab, s.sel = D.AddSection(d, row.name, tabs[cur].part), nil
   else
     row.fill = true -- made here: its tags may fill in what finishes it
     local cur, tabs = TabNow()
@@ -438,7 +439,8 @@ function B.AddSection(name)
   local s = State()
   if f then f.Unfocus() end
   local given = name and name ~= ""
-  s.tab, s.sel = D.AddSection(NeedDraft(), given and name or nil), nil
+  local cur, tabs = TabNow()
+  s.tab, s.sel = D.AddSection(NeedDraft(), given and name or nil, tabs[cur].part), nil
   Changed()
   if not given and f and f:IsShown() then B.RenameStart() end
 end
@@ -463,6 +465,68 @@ function B.DeleteSection(tab, moveTo)
   s.sel = nil
   s.tab = D.RemoveSection(d, tab, tonumber(moveTo))
   Changed()
+end
+
+-- parts: small guides inside the guide, one on screen at a time. The number of the one on screen, and all of them
+local function PartNow()
+  local cur, tabs = TabNow()
+  return tabs[cur].part, D.Parts(NeedDraft())
+end
+function B.Part(k)
+  local _, list = PartNow()
+  k = tonumber(k)
+  if k and list[k] then B.Tab(list[k].first) end
+end
+function B.AddPart(name)
+  local s = State()
+  if f then f.Unfocus() end
+  local given = name and name ~= ""
+  s.tab, s.sel = D.AddPart(NeedDraft(), given and name or nil), nil
+  Changed()
+  if not given and f and f:IsShown() then B.RenameStart(nil, true) end
+end
+function B.RenamePart(name)
+  local k = PartNow()
+  if not k then return end
+  D.RenamePart(NeedDraft(), k, name)
+  State().sel = nil
+  Changed()
+end
+function B.MovePart(dir)
+  local s, k = State(), PartNow()
+  if not k then return end
+  if f then f.Unfocus() end
+  s.tab, s.sel = D.MovePart(NeedDraft(), k, dir), nil
+  Changed()
+end
+function B.DeletePart(sure)
+  local s = State()
+  local k, list = PartNow()
+  if not k then return end
+  local p = list[k]
+  if p.steps > 0 and not sure then
+    return B.Menu(f and f.partBtn, ("Delete part \"%s\"?"):format(p.name), {
+      { text = (S.Hex.RED .. "Delete it and its %d step%s|r"):format(p.steps, p.steps == 1 and "" or "s"), value = true }, { text = "Cancel", value = false },
+    }, function(v) if v then B.DeletePart(true) end end, 1, 280)
+  end
+  if f then f.Unfocus() end
+  s.tab, s.sel = D.RemovePart(NeedDraft(), k), nil
+  Changed()
+end
+function B.PartMenu(anchor)
+  local k, list = PartNow()
+  if not k then return B.AddPart() end
+  local items = {}
+  for i, p in ipairs(list) do items[i] = { text = ("%d. %s  (%d)"):format(i, p.name, p.steps), value = i, gold = i == k } end
+  items[#items + 1] = { text = "New part", value = "new" }
+  items[#items + 1] = { text = "Rename this part", value = "name" }
+  if k > 1 then items[#items + 1] = { text = "Move this part up", value = "up" } end
+  if k < #list then items[#items + 1] = { text = "Move this part down", value = "down" } end
+  items[#items + 1] = { text = S.Hex.RED .. "Delete this part|r", value = "delete" }
+  B.Menu(anchor, "Parts of the guide", items, function(v)
+    if type(v) == "number" then B.Part(v) elseif v == "new" then B.AddPart() elseif v == "name" then B.RenameStart(nil, true)
+    elseif v == "up" then B.MovePart(-1) elseif v == "down" then B.MovePart(1) elseif v == "delete" then B.DeletePart() end
+  end, 1, 260)
 end
 
 -- ---------------------------------------------------------------------------------------------------------------------------
@@ -740,12 +804,18 @@ local function Fact(fact)
   local pos, place = Where()
   fact.t, fact.pos, fact.place = GetTime(), fact.pos or pos, fact.place or place
   rec.st = rec.st or {}
+  -- a guide with parts: into the part on screen, so the rows after it step aside for a moment
+  local k, list = PartNow()
+  local after = {}
+  if k then while #d.rows > list[k].last do table.insert(after, 1, table.remove(d.rows)) end end
   local i, what = D.Record(d, fact, rec.st)
+  local tab = #D.Tabs(d)
+  for _, row in ipairs(after) do d.rows[#d.rows + 1] = row end
   if not i then return end
   s.dirty = true
   d.rows[i].fill = true
   -- the list follows the recording (the last section, its end), unless the player is editing a step right now
-  if not s.sel then s.tab = #D.Tabs(d); B.scrollEnd = true end
+  if not s.sel then s.tab = tab; B.scrollEnd = true end
   if what == "added" then
     local nums = D.Numbers(d)
     GF.Print(("recorded step %d: %s"):format(nums[i] or 0, G.Plain(d.rows[i].text or "")))
@@ -973,6 +1043,7 @@ local function Menu(anchor, title, items, onPick, cols, width)
   FillMenu()
   menu:Show()
 end
+B.Menu = Menu -- for what stands above it
 -- pick item n of the open list (a click on it)
 function B.Pick(n)
   n = tonumber(n)
@@ -1265,7 +1336,8 @@ function B.RowMenu(i)
   if steps[1] ~= i then items[#items + 1] = { text = "Move up", value = "up" } end
   if steps[#steps] ~= i then items[#items + 1] = { text = "Move down", value = "down" } end
   for k, t in ipairs(tabs) do
-    if k ~= cur then items[#items + 1] = { text = "Move to: " .. (t.name or "Start"), value = { "tab", k } } end
+    local other = t.part ~= tabs[cur].part and D.Parts(d)[t.part]
+    if k ~= cur then items[#items + 1] = { text = "Move to: " .. (other and other.name .. (t.name and ", " or "") or "") .. (t.name or other and "" or "Start"), value = { "tab", k } } end
   end
   items[#items + 1] = { text = "Test from here", value = "test" }
   items[#items + 1] = { text = S.Hex.RED .. "Delete|r", value = "delete" }
@@ -1287,22 +1359,28 @@ function B.AskDeleteSection(tab)
   local n = #t.steps
   local items = {}
   for k, o in ipairs(tabs) do
-    if k ~= tab then items[#items + 1] = { text = ("Move its %d step%s to: %s"):format(n, n == 1 and "" or "s", o.name or "Start"), value = k } end
+    if k ~= tab and o.part == t.part then items[#items + 1] = { text = ("Move its %d step%s to: %s"):format(n, n == 1 and "" or "s", o.name or "Start"), value = k } end
   end
   items[#items + 1] = { text = (S.Hex.RED .. "Delete its %d step%s too|r"):format(n, n == 1 and "" or "s"), value = "delete" }
   items[#items + 1] = { text = "Cancel", value = false }
-  Menu(f and f.tabs[tab - (f.tabOff or 0)] or nil, ("Delete section \"%s\"?"):format(t.name or "Start"), items, function(v) if v then B.DeleteSection(tab, v) end end, 1, 300)
+  local anchor
+  for _, b in ipairs(f and f.tabs or {}) do if b:IsShown() and b.tab == tab then anchor = b end end
+  Menu(anchor, ("Delete section \"%s\"?"):format(t.name or "Start"), items, function(v) if v then B.DeleteSection(tab, v) end end, 1, 300)
 end
 
--- rename a section: a box over its tab
-function B.RenameStart(tab)
+-- rename a section: a box over its tab. part: the part on screen instead, the box lies over its button
+function B.RenameStart(tab, part)
   local s = State()
   if tab and tab ~= s.tab then B.Tab(tab) end
   if not (f and f:IsShown()) then return end
   local _, tabs = TabNow()
+  local k, list = PartNow()
+  if part and not k then return end
+  f.eTab.part = part
   f.eTab:Show()
   f.eTab.last = nil
-  f.eTab:Set(tabs[s.tab].name or "")
+  f.eTab:Set(part and list[k].name or tabs[s.tab].name or "")
+  if part then f.eTab:ClearAllPoints(); f.eTab:SetPoint("LEFT", f.tabbar, "LEFT", 3, 0) end
   f.eTab.edit:SetFocus()
   f.eTab.edit:HighlightText()
 end
@@ -1371,14 +1449,18 @@ function B.Create()
   f.tabbar:SetScript("OnMouseWheel", function(_, d) f.tabOff = math.max(0, (f.tabOff or 0) - d); B.Refresh() end)
   f.tabs = {}
   f.addTab = Btn(f.tabbar, "AddSection", "+", 24, function() B.AddSection() end, "New section", "A section is a chapter of the guide: the tracker shows one at a time.")
-  f.addTab:SetPoint("RIGHT", -3, 0)
+  f.addTab:SetPoint("RIGHT", -55, 0)
+  f.addPart = Btn(f.tabbar, "AddPart", "+ Part", 50, function() B.AddPart() end, "New part", "For a guide that holds several small ones, like \"Top 15 pets\". Players do parts in any order, each has its own steps and progress.")
+  f.addPart:SetPoint("RIGHT", -3, 0)
+  f.partBtn = Btn(f.tabbar, "Part", "", 100, function(self) B.PartMenu(f.partBtn) end, "Parts", "Change to another part, add, rename, move or delete one.")
+  f.partBtn:SetPoint("LEFT", 3, 0)
   f.tabNext = S.IconButton(f.tabbar, "OpenGuideBuilderTabNext", S.ART.next, 12, "More sections")
   f.tabNext:SetPoint("RIGHT", f.addTab, "LEFT", -1, 0)
   f.tabNext:SetScript("OnClick", function() f.tabOff = (f.tabOff or 0) + 1; B.Refresh() end)
   f.tabPrev = S.IconButton(f.tabbar, "OpenGuideBuilderTabPrev", S.ART.prev, 12, "More sections")
   f.tabPrev:SetPoint("LEFT", 2, 0)
   f.tabPrev:SetScript("OnClick", function() f.tabOff = math.max(0, (f.tabOff or 0) - 1); B.Refresh() end)
-  f.eTab = Edit(f.tabbar, "TabName", 170, 22, 60, function(t) B.RenameSection(t) end)
+  f.eTab = Edit(f.tabbar, "TabName", 170, 22, 60, function(t) if f.eTab.part then B.RenamePart(t) else B.RenameSection(t) end end)
   f.eTab:SetFrameLevel(f.tabbar:GetFrameLevel() + 10)
   f.eTab:Hide()
   f.eTab.edit:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
@@ -1627,7 +1709,23 @@ function B.Refresh(keepScroll)
   if s.record then rb:SetBackdropColor(.35, .06, .06, .95); rb.t:SetTextColor(1, .4, .4) else S.Tint(rb, "button"); rb.t:SetTextColor(S.GOLD[1], S.GOLD[2], S.GOLD[3]) end
 
   -- tabs: as many as fit, the current one always among them
-  local room = CW - 30 - 6
+  -- of a guide with parts only the tabs of the part on screen, after a button with its name
+  local pk, plist = PartNow()
+  local all, partW = tabs, 0
+  tabs = {}
+  for k, t in ipairs(all) do if t.part == pk then t.n = k; tabs[#tabs + 1] = t; if k == cur then cur = #tabs end end end
+  f.partBtn:SetShown(pk ~= nil)
+  if pk then
+    local p, bad = plist[pk], false
+    for _, q in ipairs(plist) do bad = bad or errs[q.row] ~= nil end
+    f.tabMeasure = f.tabMeasure or f.tabbar:CreateFontString(nil, "OVERLAY", "OpenGuideSmall")
+    f.tabMeasure:SetText(p.name); f.tabMeasure:Hide()
+    partW = math.max(70, math.min(150, (f.tabMeasure:GetStringWidth() or 40) + 48))
+    f.partBtn:SetWidth(partW)
+    f.partBtn:SetText((bad and S.Hex.RED .. "! |r" or "") .. ("%d/%d %s"):format(pk, #plist, p.name))
+    partW = partW + 4
+  end
+  local room = CW - 30 - 6 - 52 - partW
   local widths, need = {}, 0
   for k, t in ipairs(tabs) do
     f.tabMeasure = f.tabMeasure or f.tabbar:CreateFontString(nil, "OVERLAY", "OpenGuideSmall")
@@ -1649,13 +1747,15 @@ function B.Refresh(keepScroll)
   end
   f.tabOff = off
   for _, b in ipairs(f.tabs) do b:Hide() end
-  local x, n, lastShown = over and 20 or 3, 0, off
+  local left = partW + (over and 20 or 3)
+  f.tabPrev:ClearAllPoints(); f.tabPrev:SetPoint("LEFT", partW + 2, 0)
+  local x, n, lastShown = left, 0, off
   for k = off + 1, #tabs do
-    if x + widths[k] > room + (over and 20 or 3) and n > 0 then break end
+    if x + widths[k] > room + left and n > 0 then break end
     n = n + 1
     f.tabs[n] = f.tabs[n] or TabButton(n)
     local b, t = f.tabs[n], tabs[k]
-    b.tab, b.full = k, (t.name or "Start") .. ("  (%d step%s)"):format(#t.steps, #t.steps == 1 and "" or "s")
+    b.tab, b.full = t.n, (t.name or "Start") .. ("  (%d step%s)"):format(#t.steps, #t.steps == 1 and "" or "s")
     b:SetWidth(widths[k])
     b:ClearAllPoints(); b:SetPoint("LEFT", x, 0)
     b.t:SetWidth(widths[k] - 26)
@@ -1665,9 +1765,9 @@ function B.Refresh(keepScroll)
     b.t:SetText((bad and S.Hex.RED .. "! |r" or "") .. ((t.name and t.name ~= "") and t.name or (k == cur and "|cffcfd8cf" or S.Hex.FAINT) .. "Start|r")) -- the current tab is dark in both themes
     S.Tint(b, k == cur and "bar" or "card")
     if k == cur then b.t:SetTextColor(S.CREAM[1], S.CREAM[2], S.CREAM[3]) else b.t:SetTextColor(S.INK[1], S.INK[2], S.INK[3]) end
-    b.x:SetShown(#tabs > 1 or #t.steps > 0 or t.row > 0)
+    b.x:SetShown(#tabs > 1 or not pk and (#t.steps > 0 or t.row > 0))
     b:Show()
-    if k == cur and f.eTab:IsShown() then f.eTab:ClearAllPoints(); f.eTab:SetPoint("LEFT", f.tabbar, "LEFT", math.min(x, CW - 210), 0) end
+    if k == cur and f.eTab:IsShown() and not f.eTab.part then f.eTab:ClearAllPoints(); f.eTab:SetPoint("LEFT", f.tabbar, "LEFT", math.min(x, CW - 210), 0) end
     x = x + widths[k] + 2
     lastShown = k
   end
@@ -1850,6 +1950,7 @@ end)
 -- ---------------------------------------------------------------------------------------------------------------------------
 -- /og build ...  : every button as a typed command
 B.HELP = { "/og build  -  open the guide builder", "new [title] | edit <guide id> | save | export | test [step] | stop",
+  "parts: part [name] | gopart <n> | partname <name> | partup | partdown | delpart",
   "sections: tab <n> | section [name] | rename <name> | delsection [n] [<move to n> | delete]",
   "steps: add | step <n> (open it) | done | up | down | copy | delete | move <step> <position> | tosection <n>",
   "from the game: here | target | quest <id> [accept|objective|complete|turnin] [n] | item <id> [item|loot|buy|use|equip] [count] | emote <name> | note <text> | record [on|off]",
@@ -1889,6 +1990,12 @@ function B.Command(raw)
   elseif cmd == "note" then B.Note(rest ~= "" and rest or nil)
   elseif cmd == "section" or cmd == "addsection" then B.AddSection(rest)
   elseif cmd == "tab" then B.Tab(a)
+  elseif cmd == "part" then B.AddPart(rest)
+  elseif cmd == "gopart" then B.Part(a)
+  elseif cmd == "partname" then B.RenamePart(rest)
+  elseif cmd == "partup" then B.MovePart(-1)
+  elseif cmd == "partdown" then B.MovePart(1)
+  elseif cmd == "delpart" then B.DeletePart()
   elseif cmd == "rename" then B.RenameSection(rest)
   elseif cmd == "delsection" then
     local n, to = rest:match("^(%d*)%s*(%S*)$")

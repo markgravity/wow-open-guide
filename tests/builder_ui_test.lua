@@ -520,5 +520,99 @@ do
   noErrors("themes")
 end
 
+-- parts: small guides inside a guide, done in any order
+do
+  local G, R, D, B, L = GF.Guide, GF.Run, GF.Draft, GF.Builder, GF.Library
+  local function M(text, part, section) return { text = text, part = part, section = section } end
+  local g = { v = 1, id = "top-pets", title = "Top pets", steps = { M("a1", "Cat"), M("a2"), M("b1", "Bear", "Find it"), M("b2"), M("b3", nil, "Tame it"), M("c1", "Owl") } }
+  check(G.Validate(g), "a guide with parts is valid")
+  local function bad(change, why) local c = D.Copy(g); change(c); local ok, err = G.Validate(c); check(not ok and err:find(why, 1, true), why .. ": " .. tostring(err)) end
+  bad(function(c) c.steps[1].part = nil end, "step 1 needs a part")
+  bad(function(c) c.steps[6].part = "Cat" end, "same name")
+  bad(function(c) c.steps[1].part = "a|b" end, "bad part name")
+  bad(function(c) c.steps[1].part = "" end, "bad part name")
+  local list = G.Parts(g)
+  check(#list == 3 and list[2].name == "Bear" and list[2].from == 3 and list[2].to == 5, "three parts")
+  check(#G.Parts({ steps = { M("x") } }) == 0, "no parts in an ordinary guide")
+  check(#G.Sections(g) == 4, "a part starts a section")
+  local code = GF.Share.Encode(g); local back = GF.Share.Decode(code)
+  check(back and back.steps[3].part == "Bear" and back.steps[3].section == "Find it", "a share code keeps the parts")
+
+  R.Stop(); L.Import(D.Copy(g))
+  R.Start("top-pets")
+  check(R.Guide().title == "Cat" and #R.Guide().steps == 2 and R.Guide().whole.title == "Top pets" and R.Index() == 1, "it starts in the first part, steps from 1")
+  R.Next()
+  check(R.Step().text == "a2" and R.Index() == 2, "step 2 of the cat")
+  R.GoPart(2)
+  check(R.Guide().title == "Bear" and R.Index() == 1 and R.Step().text == "b1", "the bear starts at its own step 1")
+  R.Next(); R.Next()
+  check(R.Step().text == "b3" and R.Index() == 3, "step 3 of the bear")
+  R.GoPart(1)
+  check(R.Step().text == "a2", "back to the cat: its place is kept")
+  local pl = R.PartList()
+  check(pl[1].done == 1 and pl[1].current and pl[2].done == 2 and pl[2].total == 3 and pl[3].done == 0, "how far each part is")
+  R.Next()
+  check(R.Index() == 3 and R.Step() == nil and R.PartList()[1].done == 2, "a finished part does not run into the next one")
+  R.GoPart(9); R.GoPart(0)
+  check(R.Guide().title == "Cat", "no such part: nothing happens")
+  -- a new version with the parts in another order: every place stays with its part
+  local n2 = D.Copy(g); n2.steps = { M("c1", "Owl"), M("b1", "Bear", "Find it"), M("b2"), M("b3", nil, "Tame it"), M("a1", "Cat"), M("a2") }
+  L.Import(n2)
+  check(R.Guide().title == "Cat" and R.PartList()[3].done == 2 and R.PartList()[2].done == 2, "a new version keeps the places")
+  L.Import(D.Copy(g))
+  R.Start("top-pets", 4)
+  check(R.Guide().title == "Bear" and R.Step().text == "b2", "start from a step of the whole guide")
+  -- kills counted in one part are not those of another
+  local k = { v = 1, id = "kill-parts", title = "K", steps = { { text = "x", part = "P1", done = { type = "kill", npc = 5, count = 3 } }, { text = "y", part = "P2", done = { type = "kill", npc = 5, count = 3 } } } }
+  L.Import(k); R.Start("kill-parts")
+  R.OnKill("Creature-0-1-2-3-5-1"); R.OnKill("Creature-0-1-2-3-5-2"); R.GoPart(2); R.OnKill("Creature-0-1-2-3-5-3")
+  check(R.Progress(1) == 1, "one kill in P2"); R.GoPart(1); check(R.Progress(1) == 2, "two kills in P1")
+  R.Start("top-pets")
+  GF.Tracker.Refresh()
+  check(OpenGuideTrackerPart._parent._shown and OpenGuideTracker._shown, "the tracker shows the part bar")
+  OpenGuideTrackerPartNext:Click()
+  check(R.Guide().title == "Bear", "the arrow goes to the next part")
+  OpenGuideTrackerPart:Click()
+  check(OpenGuideSectionMenu._shown, "a click on the name lists the parts")
+  OpenGuideSectionMenuRow3:Click()
+  check(R.Guide().title == "Owl" and not OpenGuideSectionMenu._shown, "and a click there changes the part")
+  R.Start("westfall-chicken-pet"); GF.Tracker.Refresh()
+  check(not OpenGuideTrackerPart._parent._shown, "no part bar for an ordinary guide")
+  R.Stop()
+  noErrors("parts in the tracker")
+
+  -- the draft: there and back
+  local d = D.FromGuide(g)
+  local out = D.Compile(d)
+  for i, st in ipairs(g.steps) do check(out.steps[i].part == st.part and out.steps[i].section == st.section, "draft keeps step " .. i) end
+  check(select(2, D.Errors(d)) == 0, "no errors in it")
+  local parts = D.Parts(d)
+  check(#parts == 3 and parts[2].steps == 3 and parts[2].name == "Bear", "parts of the draft")
+  D.MovePart(d, 1, 1); parts = D.Parts(d)
+  check(parts[1].name == "Bear" and parts[2].name == "Cat" and parts[3].name == "Owl", "move down")
+  D.MovePart(d, 3, -1); parts = D.Parts(d)
+  check(parts[2].name == "Owl" and parts[3].name == "Cat" and #D.Compile(d).steps == 6, "move up")
+  D.RemoveSection(d, 1) -- the bear's first section: the second one starts the part now
+  parts = D.Parts(d)
+  check(#parts == 3 and parts[1].name == "Bear" and parts[1].steps == 1, "a part outlives its first section")
+  D.RemovePart(d, 1); check(#D.Parts(d) == 2 and G.Validate(D.Compile(d)), "delete a part")
+
+  -- the builder
+  local cmd = function(t) SlashCmdList["OPENGUIDE"]("build " .. t) end
+  cmd("new! Pets by zone"); cmd("note first"); cmd("part Westfall cat")
+  local dr = B.Draft and B.Draft() or GF.DB().builder.draft
+  check(#D.Parts(dr) == 2 and D.Parts(dr)[1].name == "Part 1" and D.Parts(dr)[1].steps == 1, "the first new part wraps what was there")
+  cmd("note second"); cmd("section Tame"); cmd("note third")
+  check(D.Parts(dr)[2].steps == 2, "steps and sections go into the part on screen")
+  cmd("gopart 1"); cmd("section More"); cmd("note fourth"); cmd("partname Elwynn boar")
+  local c = D.Compile(dr)
+  check(c.steps[1].part == "Elwynn boar" and c.steps[2].section == "More" and c.steps[3].part == "Westfall cat" and #c.steps == 4, "a section goes to the end of its part")
+  check(OpenGuideBuilderPart._shown and OpenGuideBuilderPart._text:find("1/2 Elwynn boar", 1, true), "the button names the part")
+  cmd("part Westfall cat"); check(D.Parts(dr)[3].name == "Westfall cat 2", "names stay apart")
+  cmd("delpart"); check(#D.Parts(dr) == 2, "an empty part goes at once")
+  cmd("test 3"); check(R.Guide().title == "Westfall cat" and R.Index() == 1, "a test starts in the right part"); cmd("stop")
+  noErrors("parts in the builder")
+end
+
 print(("%d checks, %d failed"):format(n, fails))
 os.exit(fails == 0 and 0 or 1)

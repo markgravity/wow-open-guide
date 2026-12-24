@@ -2,6 +2,7 @@
 -- of the format in Guide.lua (docs/format.md), which is what gets validated, saved, exported and test-run.
 --   draft = { id, title, author, desc, faction, minLevel, tags = { .. }, icon, rows = { row, .. } }
 --   row   = { kind = "section", name = ".." }                       a section bar: names the steps below it
+--           with part = "..": a new part of the guide starts here too (its name may be empty then)
 --         | { kind = "step", text, note, icon, at, npc, mob, object, item, macro, btn, goals = { goal, .. }, auto = true }
 --   goal  = { type = <a key of Guide.DONE>, <its fields>, name, act }   (no goal = a step the player ticks off)
 -- `auto` = the text is still the one the builder wrote (a recorded "Buy 2 x" may be rewritten when the count grows).
@@ -116,7 +117,7 @@ function D.FromGuide(g)
   d.tags = g.tags and Copy(g.tags) or nil
   d.faction = d.faction or "both"
   for _, s in ipairs(g.steps or {}) do
-    if s.section then d.rows[#d.rows + 1] = { kind = "section", name = s.section } end
+    if s.section or s.part then d.rows[#d.rows + 1] = { kind = "section", name = s.section, part = s.part } end
     local row = { kind = "step", goals = {} }
     for _, k in ipairs(STEP) do row[k] = s[k] end
     row.at = Copy(s.at)
@@ -136,8 +137,9 @@ local function CompileGoal(goal)
 end
 
 -- one step row -> a step of the format
-function D.CompileStep(row, section)
+function D.CompileStep(row, section, part)
   local s = { text = row.text or "" }
+  if part then s.part = part end
   if not Blank(section) then s.section = section end
   for _, k in ipairs({ "note", "icon", "macro", "btn" }) do if not Blank(row[k]) then s[k] = row[k] end end
   if row.at then s.at = { map = row.at.map, x = row.at.x, y = row.at.y, r = row.at.r } end
@@ -172,13 +174,13 @@ function D.Compile(d)
   if d.minLevel then g.minLevel = d.minLevel end
   if d.icon then g.icon = d.icon end
   if d.tags and #d.tags > 0 then g.tags = Copy(d.tags) end
-  local stepOf, rowOf, section = {}, {}, nil
+  local stepOf, rowOf, section, part = {}, {}, nil, nil
   for i, row in ipairs(d.rows) do
     if row.kind == "section" then
-      section = row.name
+      section, part = row.name, row.part or part
     else
-      g.steps[#g.steps + 1] = D.CompileStep(row, section)
-      section = nil
+      g.steps[#g.steps + 1] = D.CompileStep(row, section, part)
+      section, part = nil, nil
       stepOf[i], rowOf[#g.steps] = #g.steps, i
     end
   end
@@ -190,9 +192,15 @@ function D.Errors(d)
   local g, _, rowOf = D.Compile(d)
   local out, n = {}, 0
   local function Add(i, msg) if not out[i] then out[i] = msg; n = n + 1 end end
+  local names = {}
   for i, row in ipairs(d.rows) do
     if row.kind == "section" then
-      if Blank(row.name) then Add(i, "section needs a name")
+      if row.part then
+        if not G.ValidPart(row.part) or Blank(row.part) then Add(i, "the part needs a name")
+        elseif names[row.part] then Add(i, "two parts have the same name") end
+        names[row.part] = true
+      end
+      if Blank(row.name) then if not row.part then Add(i, "section needs a name") end
       elseif #row.name > 60 or row.name:find("|", 1, true) then Add(i, "bad section name") end
     end
   end
@@ -544,12 +552,14 @@ end
 
 -- ---------------------------------------------------------------------------------------------------------------------------
 -- sections as tabs (the builder shows one section at a time). A tab = { name, row = index of its section row (0: the steps
--- before the first section row, which the guide names after itself), steps = { row index, .. } }. There is always one tab.
+-- before the first section row, which the guide names after itself), steps = { row index, .. }, part = number of its part (nil: the
+-- guide has none) }. There is always one tab.
 function D.Tabs(d)
-  local tabs, cur = {}, nil
+  local tabs, cur, part = {}, nil, nil
   for i, row in ipairs(d.rows) do
     if row.kind == "section" then
-      cur = { name = row.name, row = i, steps = {} }
+      if row.part then part = (part or 0) + 1 end
+      cur = { name = row.name, row = i, steps = {}, part = part }
       tabs[#tabs + 1] = cur
     else
       if not cur then cur = { row = 0, steps = {} }; tabs[1] = cur end
@@ -569,10 +579,66 @@ function D.TabOf(d, i)
   end
   return 1, tabs
 end
--- a new section at the end: returns its tab number
-function D.AddSection(d, name)
-  d.rows[#d.rows + 1] = { kind = "section", name = Clean(name or "New section"):sub(1, 60) }
+-- a new section at the end, or at the end of part `part`: returns its tab number
+function D.AddSection(d, name, part)
+  local at, tab = #d.rows, nil
+  if part then for k, t in ipairs(D.Tabs(d)) do if t.part == part then at, tab = t.last, k end end end
+  table.insert(d.rows, at + 1, { kind = "section", name = Clean(name or "New section"):sub(1, 60) })
+  return tab and tab + 1 or #D.Tabs(d)
+end
+
+-- parts: the section row that starts one carries its name. { name, row, first = its first tab, last = its last row, steps = how many }
+function D.Parts(d)
+  local list = {}
+  for k, t in ipairs(D.Tabs(d)) do
+    if t.part then
+      list[t.part] = list[t.part] or { name = d.rows[t.row].part, row = t.row, first = k, steps = 0 }
+      local p = list[t.part]
+      p.last, p.steps = t.last, p.steps + #t.steps
+    end
+  end
+  return list
+end
+local function PartName(d, name)
+  local taken, base, n = {}, Clean(name):sub(1, 56), 1
+  for _, p in ipairs(D.Parts(d)) do taken[p.name] = true end
+  local out = base
+  while taken[out] do n = n + 1; out = base .. " " .. n end
+  return out
+end
+-- a new part at the end. What the guide had so far becomes its first part. Returns the tab of the new one
+function D.AddPart(d, name)
+  if #D.Parts(d) == 0 and #d.rows > 0 then
+    if d.rows[1].kind == "section" then d.rows[1].part = "Part 1" else table.insert(d.rows, 1, { kind = "section", part = "Part 1" }) end
+  end
+  d.rows[#d.rows + 1] = { kind = "section", part = PartName(d, Blank(name) and ("Part " .. (#D.Parts(d) + 1)) or name) }
   return #D.Tabs(d)
+end
+function D.RenamePart(d, k, name)
+  local p = D.Parts(d)[k]
+  if p then d.rows[p.row].part = tostring(name or ""):gsub("[|\r\n]", "") end
+end
+-- delete a part with everything in it, or move it one place (dir -1 / 1). Both return the tab to show next
+local function Cut(d, p)
+  local out = {}
+  for _ = p.row, p.last do out[#out + 1] = table.remove(d.rows, p.row) end
+  return out
+end
+function D.RemovePart(d, k)
+  local p = D.Parts(d)[k]
+  if not p then return 1 end
+  Cut(d, p)
+  local list = D.Parts(d)
+  return list[1] and list[math.min(k, #list)].first or 1
+end
+function D.MovePart(d, k, dir)
+  local list = D.Parts(d)
+  local p, o = list[k], list[k + dir]
+  if not (p and o) then return p and p.first or 1 end
+  local block = Cut(d, p)
+  local at = dir < 0 and o.row or D.Parts(d)[k].last + 1
+  for i, row in ipairs(block) do table.insert(d.rows, at + i - 1, row) end
+  return D.Parts(d)[k + dir].first
 end
 function D.RenameSection(d, tab, name)
   local t = D.Tabs(d)[tab]
@@ -608,7 +674,12 @@ function D.RemoveSection(d, tab, moveTo)
   local dest = moveTo and moveTo ~= tab and tabs[moveTo] or nil
   local destRow = dest and (dest.row > 0 and d.rows[dest.row] or false) -- false: the unnamed first tab
   local gone, moved = {}, {}
-  if t.row > 0 then gone[d.rows[t.row]] = true end
+  if t.row > 0 then
+    gone[d.rows[t.row]] = true
+    -- the section that starts a part: the next section of that part starts it now
+    local nxt = tabs[tab + 1]
+    if d.rows[t.row].part and nxt and nxt.part == t.part then d.rows[nxt.row].part = d.rows[t.row].part end
+  end
   for _, i in ipairs(t.steps) do
     gone[d.rows[i]] = true
     if dest then moved[#moved + 1] = d.rows[i] end

@@ -1,7 +1,7 @@
 -- Open Guide: the tracker, a small panel that lists the steps of the guide being followed (Rested-style):
 -- header (round arrow to the current step, guide, distance; guides / minimise / stop), a section bar (< section name v done/total >),
 -- the steps of the current section as numbered cards (current one gold with its objective, done ones dimmed with a check),
--- and a footer with the progress of the whole guide.
+-- and a footer with the progress of the guide. A guide with parts shows one part at a time, with a bar of its own to change it.
 OpenGuide = OpenGuide or {}
 local GF = OpenGuide
 local T = {}
@@ -9,7 +9,7 @@ GF.Tracker = T
 
 local W, PAD, MENU_ROWS = 372, 10, 12
 local MAX_H, KEEP_BELOW, FOOT = 430, 96, 36 -- the panel's largest height, what it leaves free at the bottom of the screen for the action bars, its footer
-local TOP, TEXT_X = 96, 76 -- first row, step text
+local TEXT_X = 76 -- step text
 local ROW_W = W - 2 * PAD
 local WHITE = "Interface\\Buttons\\WHITE8x8"
 local f, rows, menu
@@ -552,29 +552,47 @@ local function MenuRow(i)
   r.check = r:CreateTexture(nil, "ARTWORK"); r.check:SetSize(12, 12); r.check:SetPoint("RIGHT", -6, 0); S.Art(r.check, S.ART.check)
   r.name = r:CreateFontString(nil, "OVERLAY", "OpenGuideText"); r.name:SetPoint("LEFT", 30, 0); r.name:SetPoint("RIGHT", -44, 0)
   r.name:SetJustifyH("LEFT"); r.name:SetWordWrap(false)
-  r:SetScript("OnClick", function(self) menu:Hide(); if self.from then GF.Run.Goto(self.from) end end)
+  r:SetScript("OnClick", function(self) menu:Hide(); if self.go then self.go() end end)
   return r
+end
+
+-- the lines of the menu: the sections, or (menu.parts) the parts of the guide. { name, done, total, go }, and which one is open
+local function MenuItems(g)
+  local out, cur = {}, 1
+  if menu.parts then
+    for k, p in ipairs(GF.Run.PartList()) do
+      out[k] = { name = p.name, done = p.done, total = p.total, go = function() GF.Run.GoPart(k) end }
+      if p.current then cur = k end
+    end
+  else
+    local secs, of = GF.Guide.Sections(g)
+    local idx = GF.Run.Index()
+    for k, sec in ipairs(secs) do
+      local total = sec.to - sec.from + 1
+      out[k] = { name = sec.name, done = math.max(0, math.min(total, idx - sec.from)), total = total, go = function() GF.Run.Goto(sec.from) end }
+    end
+    cur = of[GF.Run.View()] or #secs
+  end
+  return out, cur
 end
 
 local function FillMenu()
   local g = GF.Run.Guide()
   if not (menu and menu:IsShown() and g) then return end
-  local secs, of = GF.Guide.Sections(g)
-  local idx = GF.Run.Index()
-  local cur = of[GF.Run.View()] or #secs
-  local shown = math.min(#secs, MENU_ROWS)
-  menu.off = math.max(0, math.min(menu.off or 0, #secs - shown))
+  if menu.parts and not g.whole then menu:Hide() return end
+  local list, cur = MenuItems(g)
+  local shown = math.min(#list, MENU_ROWS)
+  menu.off = math.max(0, math.min(menu.off or 0, #list - shown))
   for _, r in ipairs(menu.rows) do r:Hide() end
   for i = 1, shown do
     local n = i + menu.off
-    local sec = secs[n]
+    local it = list[n]
     menu.rows[i] = menu.rows[i] or MenuRow(i)
     local r = menu.rows[i]
-    local total = sec.to - sec.from + 1
-    local done = math.max(0, math.min(total, idx - sec.from))
-    r.from = sec.from
+    local total, done = it.total, it.done
+    r.go = it.go
     r.no:SetText(n)
-    r.name:SetText(sec.name)
+    r.name:SetText(it.name)
     local c = n == cur and S.RED or done >= total and S.DONE or S.INK
     r.name:SetTextColor(c[1], c[2], c[3])
     r.check:SetShown(done >= total)
@@ -585,23 +603,24 @@ local function FillMenu()
   menu:SetHeight(12 + shown * 20)
 end
 
-local function ToggleMenu()
+local function ToggleMenu(parts)
   if not menu then
     menu = CreateFrame("Frame", "OpenGuideSectionMenu", f, "BackdropTemplate")
     menu:SetFrameStrata("DIALOG"); menu:SetWidth(ROW_W)
-    menu:SetPoint("TOPLEFT", f.bar, "BOTTOMLEFT", 0, -2)
     S.Panel(menu, "card", 12)
     menu:EnableMouse(true); menu:EnableMouseWheel(true)
     menu:SetScript("OnMouseWheel", function(self, d) self.off = (self.off or 0) - d; FillMenu() end)
     menu.rows = {}
     menu:Hide()
   end
-  if menu:IsShown() then menu:Hide() return end
+  if menu:IsShown() and menu.parts == parts then menu:Hide() return end
   local g = GF.Run.Guide()
   if not g then return end
-  local secs, of = GF.Guide.Sections(g)
-  -- open with the current section in view
-  menu.off = math.max(0, (of[GF.Run.Index()] or #secs) - math.ceil(MENU_ROWS / 2))
+  menu.parts = parts
+  menu:ClearAllPoints(); menu:SetPoint("TOPLEFT", parts and f.parts or f.bar, "BOTTOMLEFT", 0, -2)
+  -- open with the current one in view
+  local _, cur = MenuItems(g)
+  menu.off = math.max(0, cur - math.ceil(MENU_ROWS / 2))
   menu:Show(); FillMenu()
 end
 
@@ -618,6 +637,17 @@ local function Room()
   local scale, top = f:GetScale() or 1, f:GetTop()
   if type(top) ~= "number" then return MAX_H end
   return math.min(MAX_H, top - KEEP_BELOW / scale)
+end
+
+local function GotoPart(delta)
+  local g = GF.Run.Guide()
+  if g and g.whole then GF.Run.GoPart(g.part + delta) end
+end
+-- the list of parts: opened when a guide with parts is started, so the player picks where to begin
+function T.ShowParts()
+  local g = GF.Run.Guide()
+  if not (g and g.whole and f and f:IsShown()) then return end
+  if not (menu and menu:IsShown() and menu.parts) then ToggleMenu(true) end
 end
 
 function T.Create()
@@ -696,23 +726,44 @@ function T.Create()
   S.Font(f.where, "label", 11, S.GOLD)
   f.where:SetPoint("TOPLEFT", 56, -31); f.where:SetPoint("RIGHT", -10, 0); f.where:SetJustifyH("LEFT"); f.where:SetWordWrap(false)
 
-  -- the section: a sign with its name (click: all sections), the arrows to the ones before and after
-  f.bar = CreateFrame("Frame", nil, f)
-  f.bar:SetPoint("TOPLEFT", PAD, -60); f.bar:SetPoint("TOPRIGHT", -PAD, -60); f.bar:SetHeight(28)
-  local function Way(name, glyph, tip) return S.IconButton(f.bar, name, { file = MEDIA .. "glyphs\\" .. glyph }, 16, tip, nil, S.INK) end
-  f.nxt = Way("OpenGuideTrackerNext", "right", "Next section"); f.nxt:SetPoint("RIGHT", 2, 0)
-  f.nxt:SetScript("OnClick", function() GotoSection(1) end)
-  f.secNo = S.Font(f.bar:CreateFontString(nil, "OVERLAY", "OpenGuideText"), "body", 12, S.INK, true); f.secNo:SetPoint("RIGHT", f.nxt, "LEFT", -1, 0)
-  f.prev = Way("OpenGuideTrackerPrev", "left", "Previous section"); f.prev:SetPoint("RIGHT", f.secNo, "LEFT", -1, 0)
-  f.prev:SetScript("OnClick", function() GotoSection(-1) end)
-  f.sec = CreateFrame("Button", "OpenGuideTrackerSection", f.bar)
-  f.sec:SetPoint("TOPLEFT"); f.sec:SetPoint("BOTTOMLEFT")
-  f.sign = S.Sign(f.sec)
-  f.sec:SetScript("OnClick", function(self) if self.many then ToggleMenu() end end)
-  f.secName = S.Font(f.sec:CreateFontString(nil, "OVERLAY", "GameFontHighlight"), "title", 17, S.CREAM)
-  f.secName:SetPoint("LEFT", 11, 0); f.secName:SetWordWrap(false); f.secName:SetJustifyH("LEFT")
-  f.arrow = f.sec:CreateTexture(nil, "ARTWORK")
-  f.arrow:SetSize(14, 14); f.arrow:SetPoint("LEFT", f.secName, "RIGHT", 4, 0); S.Glyph(f.arrow, "down"); f.arrow:SetVertexColor(1, .965, .863)
+  -- a bar: a sign with a name (click: the list), the arrows to the ones before and after. One for the section; a guide with
+  -- parts has one for the part above it
+  local function Bar(name, what, go, open)
+    local b = CreateFrame("Frame", nil, f)
+    b:SetHeight(28)
+    local function Way(way, glyph, tip) return S.IconButton(b, "OpenGuideTracker" .. way, { file = MEDIA .. "glyphs\\" .. glyph }, 16, tip, nil, S.INK) end
+    local nxt = Way(name == "Section" and "Next" or name .. "Next", "right", "Next " .. what); nxt:SetPoint("RIGHT", 2, 0)
+    nxt:SetScript("OnClick", function() go(1) end)
+    local no = S.Font(b:CreateFontString(nil, "OVERLAY", "OpenGuideText"), "body", 12, S.INK, true); no:SetPoint("RIGHT", nxt, "LEFT", -1, 0)
+    local prev = Way(name == "Section" and "Prev" or name .. "Prev", "left", "Previous " .. what); prev:SetPoint("RIGHT", no, "LEFT", -1, 0)
+    prev:SetScript("OnClick", function() go(-1) end)
+    local sec = CreateFrame("Button", "OpenGuideTracker" .. name, b)
+    sec:SetPoint("TOPLEFT"); sec:SetPoint("BOTTOMLEFT")
+    local sign = S.Sign(sec)
+    sec:SetScript("OnClick", function(self) if self.many then open() end end)
+    local label = S.Font(sec:CreateFontString(nil, "OVERLAY", "GameFontHighlight"), "title", 17, S.CREAM)
+    label:SetPoint("LEFT", 11, 0); label:SetWordWrap(false); label:SetJustifyH("LEFT")
+    local down = sec:CreateTexture(nil, "ARTWORK")
+    down:SetSize(14, 14); down:SetPoint("LEFT", label, "RIGHT", 4, 0); S.Glyph(down, "down"); down:SetVertexColor(1, .965, .863)
+    function b.Set(y, text, k, n, color)
+      b:ClearAllPoints(); b:SetPoint("TOPLEFT", PAD, -y); b:SetPoint("TOPRIGHT", -PAD, -y); b:Show()
+      local many = n > 1
+      sec.many = many
+      prev:SetShown(many); nxt:SetShown(many); down:SetShown(many)
+      prev:SetEnabled(k > 1); nxt:SetEnabled(k < n)
+      no:SetText(many and ("%d/%d"):format(k, n) or "")
+      label:SetWidth(0)
+      S.SetText(label, text)
+      local extra = many and 34 or 16
+      local room = ROW_W - (many and 84 or 0) - 13 - 11 - extra
+      if label:GetStringWidth() > room then label:SetWidth(room) end
+      local w = 11 + math.min(room, label:GetStringWidth()) + extra - 8
+      sign.Set(w, color); sec:SetWidth(w + 13)
+    end
+    return b
+  end
+  f.parts = Bar("Part", "part", GotoPart, function() ToggleMenu(true) end)
+  f.bar = Bar("Section", "section", GotoSection, function() ToggleMenu(false) end)
   f.road = S.Road(f, PAD)
 
   -- footer: progress of the whole guide
@@ -914,7 +965,8 @@ function T.Refresh()
   local step = g.steps[idx]
   local where, near = nil, false
   if step then where, near = Where(step) end
-  S.SetText(f.title, g.title)
+  local whole = g.whole
+  S.SetText(f.title, (whole or g).title)
   local scene = GF.Scenes.Of(g)
   if f.scene ~= scene then
     f.scene = scene
@@ -926,31 +978,23 @@ function T.Refresh()
   if not near then
     S.Glyph(f.icon, step and GF.Guide.Icon(step) or "check")
   end
-  if finished then f.where:SetText("|cff5fd35fGuide finished|r")
+  if finished then f.where:SetText("|cff5fd35f" .. (whole and "Part" or "Guide") .. " finished|r")
   elseif where then f.where:SetText(where)
   else f.where:SetText(("step %d of %d"):format(idx, n)) end
   S.Glyph(f.min.icon, UI().trackerMin and "expand" or "up")
   f.Switch(f.arrowBtn, GF.Arrow.On()); f.Switch(f.hlBtn, GF.Highlight.On())
 
-  local many = #secs > 1
-  f.sec.many = many
-  f.prev:SetShown(many); f.nxt:SetShown(many); f.arrow:SetShown(many)
-  f.prev:SetEnabled(si > 1); f.nxt:SetEnabled(si < #secs)
-  f.secNo:SetText(many and ("%d/%d"):format(si, #secs) or "")
-  f.secName:SetWidth(0)
-  S.SetText(f.secName, sec.name)
-  local extra = many and 34 or 16
-  local room = ROW_W - (many and 84 or 0) - 13 - 11 - extra
-  if f.secName:GetStringWidth() > room then f.secName:SetWidth(room) end
-  local sw = 11 + math.min(room, f.secName:GetStringWidth()) + extra - 8
-  f.sign.Set(sw, band); f.sec:SetWidth(sw + 13)
+  -- the bars: the part, the section. A part without sections of its own needs no second bar
+  local top = 60
+  if whole then f.parts.Set(top, g.title, g.part, #g.parts, S.FLAG); top = top + 34 else f.parts:Hide() end
+  if whole and #secs == 1 then f.bar:Hide() else f.bar.Set(top, sec.name, si, #secs, band); top = top + 36 end
 
   -- the steps that fit: one done step above the current one, the rest below; the wheel moves the window
   local room, stop = Room() - FOOT, sec.to
   if UI().trackerMin then stop = math.min(idx, n) end
   local function Lay(from) -- lays out the steps from this one on; returns the last one that fits, and where it ends
     for _, r in ipairs(rows) do r:Hide() end
-    local y, last = -TOP, from - 1
+    local y, last = -top, from - 1
     for i = from, stop do
       local k = i - from + 1
       rows[k] = rows[k] or Row(k)
@@ -980,7 +1024,7 @@ function T.Refresh()
   end
   T.atEnd = last >= sec.to
   local hidden = UI().trackerMin and 0 or total - (last - from + 1)
-  f.road.Set(74, -y - S.STEP_GAP)
+  f.road.Set(top - 22, -y - S.STEP_GAP)
   -- footer
   local doneSteps = math.min(idx - 1 + (curDone and 1 or 0), n)
   f.prog:ClearAllPoints()
@@ -988,7 +1032,7 @@ function T.Refresh()
   f.prog:SetValue(doneSteps / n)
   f.steps:SetText(("%d / %d steps"):format(doneSteps, n))
   f.pct:SetText(("%d %%"):format(math.floor(doneSteps / n * 100 + .5)))
-  f.foot:SetText(finished and "choose another guide" or hidden > 0 and "scroll for more" or "")
+  f.foot:SetText(finished and (whole and "choose another part" or "choose another guide") or hidden > 0 and "scroll for more" or "")
   y = y - 4 - 3 - 5 - 12
   f:SetHeight(-y + PAD + 2)
   f:Show()
