@@ -7,7 +7,7 @@ local GF = OpenGuide
 local T = {}
 GF.Tracker = T
 
-local W, PAD, MENU_ROWS = 372, 10, 12
+local W, PAD, MENU_ROWS = 372, 10, 16
 local MAX_H, KEEP_BELOW, FOOT = 430, 96, 36 -- the panel's largest height, what it leaves free at the bottom of the screen for the action bars, its footer
 local TEXT_X = 76 -- step text
 local ROW_W = W - 2 * PAD

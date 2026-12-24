@@ -49,7 +49,8 @@ and between -1e9 and 1e9.
 | field | type | rules |
 |---|---|---|
 | `text` | string | required, 1-400 bytes, no `|`. Markup below. |
-| `section` | string | optional, 1-60 bytes, no `|`. Starts a new section with this name; it runs until the next step that has one. Steps before the first named step form a section named after the guide. |
+| `part` | string | optional (addon 1.1), 1-60 bytes, no `|`. Starts a new part with this name, see 2.1 |
+| `section` | string | optional, 1-60 bytes, no `|`. Starts a new section with this name; it runs until the next step that has one, or until the next part. Steps before the first named step form a section named after the guide (in a part: after the part). |
 | `note` | string | optional, up to 400 bytes, no `|`: a small grey line under the step |
 | `at` | map | optional spot: `map` (UiMap id), `x`, `y` (0-100, map percent), `r` (optional radius in map percent, default 1.2). The arrow points there. |
 | `npc`, `mob`, `object`, `item` | map | optional targets the step is about: `id` (number), `name` (up to 80 bytes), `act` (1-60 bytes, no `|`: the line over the unit's nameplate, markup allowed), `count` (number). Only these keys. |
@@ -66,6 +67,17 @@ Plain text = the same string with `{x:` and `}` removed. No nesting.
 
 **Macro commands**: `target targetexact cheer chicken wave hello bow salute thank point dance cry laugh kneel sit stand`.
 Nothing else, no conditionals, no `;`. Example: `"/targetexact Chicken\n/chicken"`.
+
+### 2.1 Parts
+
+A guide can hold several small guides, for example "Top 15 pets" with one part for each pet. A step with `part` starts one; it runs
+until the next step that has a `part`. The player does the parts in any order. Each part has its own step numbers (from 1), its own
+sections and its own progress, which the addon keeps under the part's name.
+
+- If any step has a `part`, the first step must have one too.
+- Two parts of a guide cannot have the same name.
+- The limit of 500 steps is for the whole guide.
+- Addon 1.0.0 does not know the field and refuses such a guide. Guides without parts are the same as before.
 
 ## 3. `done`: what finishes a step
 

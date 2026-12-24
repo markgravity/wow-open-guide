@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0 (not released yet)
+
+- Parts: one guide can hold several small ones, for example "15 Secret Pets". Pick any part in the tracker; each has its own steps and progress. The builder makes them with "+ Part".
+- The tracker never covers the action bars: a long section scrolls with the mouse wheel.
+
 ## 1.0.0
 
 First release.
