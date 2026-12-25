@@ -262,12 +262,11 @@ function A.Create()
   f.bend = d.shadow[1].SetVertexOffset ~= nil and d.CreateLine ~= nil
   if f.bend then
     d.edges, d.dots = {}, {}
-    local ink = S.NIGHT
     for i = 1, RIM do
       local l = d:CreateLine(nil, "BORDER", nil, 1)
-      l:SetThickness(EDGE); l:SetTexture(WHITE); l:SetVertexColor(ink[1], ink[2], ink[3], 1)
+      l:SetThickness(EDGE); l:SetTexture(WHITE); S.Dye(l, S.NIGHT)
       local t = d:CreateTexture(nil, "BORDER", nil, 1)
-      t:SetTexture("Interface\\AddOns\\OpenGuide\\Media\\circle"); t:SetSize(EDGE * .92, EDGE * .92); t:SetVertexColor(ink[1], ink[2], ink[3], 1)
+      t:SetTexture("Interface\\AddOns\\OpenGuide\\Media\\circle"); t:SetSize(EDGE * .92, EDGE * .92); S.Dye(t, S.NIGHT)
       d.edges[i], d.dots[i] = l, t
     end
   else
