@@ -31,7 +31,7 @@ More guides, free to copy: **[wowopenguide.com](https://wowopenguide.com)**.
 - **Guide builder**: write a guide in the game. Type `!` to name a quest, item, NPC, mob, object, zone or spell and the
   step fills itself in, or press **Record** and play.
 - **Share codes**: Export gives a code that starts with `!OG1!`. Anyone with the addon can import it.
-- **Light and dark** look.
+- **Three looks**: light, dark, and one like the game's own windows. A compact size for each.
 
 ## Use a guide from the website
 
@@ -51,7 +51,8 @@ More guides, free to copy: **[wowopenguide.com](https://wowopenguide.com)**.
 | `/og pin` | The map pin on or off |
 | `/og highlight`, `/og highlight plates` | The markers on or off, the nameplates they need |
 | `/og scan` | Read the auction house prices (with the auction house open, then `/reload`) |
-| `/og dark`, `/og light` | The look |
+| `/og light`, `/og dark`, `/og wow` | The look; `wow` is like the game's own windows |
+| `/og compact` | A small tracker and smaller windows, on or off |
 
 ## Install
 

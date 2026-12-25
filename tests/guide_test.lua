@@ -44,12 +44,13 @@ do
     [YT] = YT, [REEL] = REEL, ["https://youtu.be/dQw4w9WgX_-?si=abc&t=30"] = YT, ["http://m.youtube.com/watch?app=desktop&v=dQw4w9WgX_-&list=PL1"] = YT,
     ["youtube.com/watch?v=dQw4w9WgX_-#t=3"] = YT, [" HTTPS://WWW.YouTube.com/live/dQw4w9WgX_-?feature=share\n"] = YT,
     ["https://youtube.com/shorts/dQw4w9WgX_-?feature=share"] = "https://www.youtube.com/shorts/dQw4w9WgX_-",
-    ["https://m.facebook.com/reel/1234567890123456/?mibextid=x"] = REEL, ["https://fb.watch/aB3-_xyz/?x=1"] = "https://fb.watch/aB3-_xyz/" }) do
+    ["https://m.facebook.com/reel/1234567890123456/?mibextid=x"] = REEL, ["https://www.facebook.com/share/r/1AbCdEf9Gh/?mibextid=wwXIfr"] = "https://www.facebook.com/share/r/1AbCdEf9Gh/",
+    ["facebook.com/share/r/1AbCdEf9Gh"] = "https://www.facebook.com/share/r/1AbCdEf9Gh/", ["https://fb.watch/aB3-_xyz/?x=1"] = "https://fb.watch/aB3-_xyz/" }) do
     check(GF.Guide.VideoUrl(from) == to, "video link " .. from .. " -> " .. tostring(GF.Guide.VideoUrl(from)))
   end
   for _, bad in ipairs({ "", "x", "javascript:alert(1)", "https://evil.com/watch?v=dQw4w9WgX_-", "https://youtube.com.evil.com/watch?v=dQw4w9WgX_-", "https://evil.com/https://youtu.be/dQw4w9WgX_-",
     "https://user@youtube.com/watch?v=dQw4w9WgX_-", "https://www.youtube.com/watch?v=short", "https://www.youtube.com/watch?v=dQw4w9WgX_-long", "https://www.youtube.com/@channel",
-    "https://www.facebook.com/somebody", "https://www.facebook.com/reel/abc", "https://fb.watch/" }) do
+    "https://www.facebook.com/somebody", "https://www.facebook.com/reel/abc", "https://www.facebook.com/share/r/", "https://www.facebook.com/share/p/1AbCdEf9Gh/", "https://fb.watch/" }) do
     check(GF.Guide.VideoUrl(bad) == nil and not GF.Guide.ValidVideo(bad), "no video link: " .. bad)
   end
   check(not GF.Guide.ValidVideo(YT .. "\n") and not GF.Guide.ValidVideo("x" .. YT) and not GF.Guide.ValidVideo(5) and not GF.Guide.ValidVideo({}), "only the exact spelling is valid")

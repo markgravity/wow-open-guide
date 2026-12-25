@@ -508,6 +508,7 @@ do
   local L, D = S.THEMES.light, S.THEMES.dark
   for k in pairs(L) do check(D[k] ~= nil, "dark has " .. k) end
   for k in pairs(D) do check(L[k] ~= nil, "light has " .. k) end
+  for k in pairs(L) do check(S.THEMES.wow[k] ~= nil, "wow has " .. k) end
   local function lum(c)
     local function f(v) return v <= .03928 and v / 12.92 or ((v + .055) / 1.055) ^ 2.4 end
     return .2126 * f(c[1]) + .7152 * f(c[2]) + .0722 * f(c[3])
@@ -521,12 +522,19 @@ do
       end
     end
     check(contrast(t.INK, t.field.bg) >= 7 and contrast(t.INK, t.STONE) >= 7, name .. ": typing and step numbers")
-    check(contrast(S.CREAM, t.button.bg) >= 4.5 and contrast(S.CREAM, t.bar.bg) >= 4.5, name .. ": buttons and the open tab")
+    check(contrast(t.CREAM, t.button.bg) >= 4.5 and contrast(t.CREAM, t.bar.bg) >= 4.5, name .. ": buttons and the open tab")
   end
   local ink = S.INK
   SlashCmdList["OPENGUIDE"]("dark")
   check(OpenGuideDB.ui.theme == "dark" and not S.light and S.INK == ink and S.INK[1] == D.INK[1], "/og dark changes the colours in place and is kept")
   S.ToggleTheme()
+  check(OpenGuideDB.ui.theme == "wow" and S.wow and not S.light, "the button goes on to the game's look")
+  GF.Picker.Show(); GF.Builder.Show(); GF.Run.Start("westfall-chicken-pet"); GF.Tracker.Refresh()
+  SlashCmdList["OPENGUIDE"]("compact"); check(S.Compact() and OpenGuideDB.ui.compact and OpenGuideTracker:GetWidth() == 290, "compact: a narrow tracker, kept")
+  check(not OpenGuideTrackerArrowToggle:IsShown() and OpenGuideTrackerMin:IsShown(), "... with fewer buttons")
+  S.ToggleTheme(); GF.Picker.Refresh()
+  SlashCmdList["OPENGUIDE"]("compact"); check(not S.Compact() and OpenGuideDB.ui.compact == nil and OpenGuideTracker:GetWidth() == 372, "and back")
+  GF.Run.Stop()
   check(OpenGuideDB.ui.theme == nil and S.light and S.INK[1] == L.INK[1] and S.Hex.LEAF == "|cff175824", "the button goes back to light")
   noErrors("themes")
 end

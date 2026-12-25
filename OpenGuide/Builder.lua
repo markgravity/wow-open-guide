@@ -1407,6 +1407,7 @@ function B.Create()
   f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton"); f:SetClampedToScreen(true)
   f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
   S.Panel(f, "panel", 14)
+  S.Window(f)
   tinsert(UISpecialFrames, "OpenGuideBuilder")
   function f.Unfocus() for _, e in ipairs(edits) do if e:HasFocus() then e:ClearFocus() end end end
   function f.Typing() for _, e in ipairs(edits) do if e:HasFocus() then return true end end return false end

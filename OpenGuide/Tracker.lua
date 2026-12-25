@@ -7,10 +7,16 @@ local GF = OpenGuide
 local T = {}
 GF.Tracker = T
 
-local W, PAD, MENU_ROWS = 372, 10, 16
-local MAX_H, KEEP_BELOW, FOOT = 430, 96, 36 -- the panel's largest height, what it leaves free at the bottom of the screen for the action bars, its footer
-local TEXT_X = 76 -- step text
-local ROW_W = W - 2 * PAD
+local PAD, MENU_ROWS = 10, 16
+local KEEP_BELOW, FOOT = 96, 36 -- what the panel leaves free at the bottom of the screen for the action bars, its footer
+-- The two sizes of the panel (/og compact). text = where a step's text starts, head = height of the picture, stone = its number,
+-- tile = the picture beside the number, scale = on top of the size the player chose with Ctrl + wheel, max = the largest height
+local SIZES = {
+  normal = { w = 372, max = 430, scale = 1, text = 76, head = 50, dir = 40, title = 17, stone = 30, no = 15, tile = true, bar = 28, label = 17, gap = 8, row = 32 },
+  compact = { w = 290, max = 340, scale = .9, text = 32, head = 38, dir = 28, title = 14, stone = 22, no = 12, tile = false, bar = 22, label = 14, gap = 4, row = 24 },
+}
+local Z = SIZES.normal
+local function RowW() return Z.w - 2 * PAD end
 local WHITE = "Interface\\Buttons\\WHITE8x8"
 local f, rows, menu
 
@@ -29,6 +35,8 @@ S.GOLD, S.CREAM, S.FLAG, S.NIGHT, S.WHITE = { 1, .82, .48 }, { 1, .965, .863 }, 
 -- paints again everything that was coloured through S.Font, S.Color, S.Fill, S.Tint ... (S.Painted), so a change shows at once.
 local THEMES = {
   light = {
+    CREAM = { 1, .965, .863 }, FLAG = { .776, .227, .133 }, NIGHT = { .07, .21, .23 },
+    over = { bg = { .045, .15, .18, .96 }, edge = { .13, .36, .42, 1 } },      -- over the game world (nameplates)
     INK = { .07, .21, .23 }, SOFT = { .25, .36, .36 }, FAINT = { .28, .39, .39 }, DONE = { .37, .455, .447 },
     QUEST = { .44, .285, 0 }, LEAF = { .09, .345, .14 }, RED = { .64, .15, .08 }, WARN = { .60, .27, 0 }, META = { .54, .23, .05 },
     STONE = { 1, .965, .863 }, FRAME = { .984, .973, .918 }, ROAD = { 1, 1, 1 },
@@ -42,6 +50,8 @@ local THEMES = {
     button = { bg = { .035, .115, .14, 1 }, edge = { .45, .62, .62, 1 } },
   },
   dark = {
+    CREAM = { 1, .965, .863 }, FLAG = { .776, .227, .133 }, NIGHT = { .07, .21, .23 },
+    over = { bg = { .045, .15, .18, .96 }, edge = { .13, .36, .42, 1 } },      -- over the game world (nameplates)
     INK = { .925, .906, .839 }, SOFT = { .663, .749, .741 }, FAINT = { .60, .69, .68 }, DONE = { .52, .61, .605 },
     QUEST = { .941, .784, .376 }, LEAF = { .525, .839, .557 }, RED = { 1, .604, .525 }, WARN = { 1, .70, .36 }, META = { 1, .82, .48 },
     STONE = { .09, .196, .228 }, FRAME = { .17, .30, .335 }, ROAD = { .66, .62, .52 },
@@ -54,10 +64,25 @@ local THEMES = {
     field = { bg = { .031, .078, .094, 1 }, edge = { .28, .45, .48, 1 } },
     button = { bg = { .15, .30, .34, 1 }, edge = { .33, .52, .55, 1 } },
   },
+  -- like the game's own windows: its font, gold titles, red buttons, the metal border, its icons; no posters (S.wow)
+  wow = {
+    CREAM = { 1, .82, 0 }, FLAG = { .70, .45, .05 }, NIGHT = { .16, .12, .07 },
+    over = { bg = { .055, .05, .045, .92 }, edge = { .55, .46, .28, 1 } },
+    INK = { .95, .95, .95 }, SOFT = { .75, .75, .75 }, FAINT = { .62, .62, .62 }, DONE = { .5, .5, .5 },
+    QUEST = { 1, .82, 0 }, LEAF = { .25, .9, .25 }, RED = { 1, .35, .28 }, WARN = { 1, .6, .2 }, META = { 1, .82, 0 },
+    STONE = { .17, .14, .10 }, FRAME = { .42, .35, .22 }, ROAD = { .6, .5, .3 },
+    HOVER = { 1, .82, 0, .10 }, PICKED = { 1, .82, 0, .22 }, GROOVE = { 1, 1, 1, .12 },
+    panel = { bg = { .055, .05, .045, .95 }, edge = { 1, 1, 1, 1 } },
+    card = { bg = { .11, .10, .085, 1 }, edge = { .40, .35, .25, 1 } },
+    current = { bg = { .17, .13, .07, 1 }, edge = { 1, .82, 0, 1 } },
+    done = { bg = { .08, .075, .07, 1 }, edge = { .33, .30, .24, 1 } },
+    bar = { bg = { .30, .20, .07, 1 }, edge = { .80, .62, .22, 1 } },
+    field = { bg = { 0, 0, 0, .75 }, edge = { .55, .50, .40, 1 } },
+    button = { bg = { .30, .06, .04, 1 }, edge = { .62, .48, .22, 1 } },
+  },
 }
 S.COLORS = {
   plain = { bg = { 0, 0, 0, 0 }, edge = { 0, 0, 0, 0 } },                    -- nothing drawn
-  dark = { bg = { .045, .15, .18, .96 }, edge = { .13, .36, .42, 1 } },      -- over the game world (nameplates), in both themes
   primary = { bg = { .776, .227, .133, 1 }, edge = { .93, .42, .30, 1 } },
   button = { text = S.CREAM },
 }
@@ -82,7 +107,7 @@ local function Load(name)
     Copy(to[k], v)
     if not v.bg then S.Hex[k] = ("|cff%02x%02x%02x"):format(v[1] * 255 + .5, v[2] * 255 + .5, v[3] * 255 + .5) end
   end
-  S.theme, S.light = name, name == "light"
+  S.theme, S.light, S.wow = name, name == "light", name == "wow"
 end
 Load("light") -- the player's choice is known at login: T's PLAYER_LOGIN
 
@@ -91,33 +116,54 @@ function S.SetTheme(name)
   GF.DB().ui.theme = name ~= "light" and name or nil
   if S.theme == name then return end
   Load(name)
+  S.Letters()
   for _, fn in pairs(painted) do fn() end
   -- what is coloured by its state
   T.Refresh()
   if GF.Picker then GF.Picker.Refresh() end
   if GF.Builder and GF.Builder.Repaint then GF.Builder.Repaint() end
 end
-function S.ToggleTheme() S.SetTheme(S.light and "dark" or "light") end
+local NEXT = { light = "dark", dark = "wow", wow = "light" }
+S.THEME_NAMES = { light = "Light", dark = "Dark", wow = "World of Warcraft" }
+function S.NextTheme() return NEXT[S.theme] end
+function S.ToggleTheme() S.SetTheme(NEXT[S.theme]) end
+
+-- the small size: the tracker has its own (SIZES), the windows are drawn smaller
+local windows = {}
+function S.Compact() return GF.DB().ui.compact and true or false end
+function S.Window(fr) windows[#windows + 1] = fr; fr:SetScale(S.Compact() and .85 or 1) end
+function S.SetCompact(on)
+  GF.DB().ui.compact = on and true or nil
+  for _, fr in ipairs(windows) do fr:SetScale(on and .85 or 1) end
+  T.Resize()
+  if GF.Picker then GF.Picker.Refresh() end
+end
 
 -- The website's fonts have Latin letters only. A text with any other letter (a guide in French, Russian, Chinese ...) is set in the
 -- game's own font of this client. face: "title" (Germania One); "label", "body", "note" (National Park, heavy to regular).
 local FACE = { title = MEDIA .. "fonts\\GermaniaOne.ttf", label = MEDIA .. "fonts\\NationalPark.ttf", body = MEDIA .. "fonts\\NationalPark-SemiBold.ttf",
   note = MEDIA .. "fonts\\NationalPark-Regular.ttf" }
+local function OwnFont() return GameFontNormal and GameFontNormal.GetFont and GameFontNormal:GetFont() or nil end
+-- foreign = its text has letters our fonts lack
+local function SetFace(fs)
+  local own = (S.wow or fs.foreign) and OwnFont()
+  if own then fs:SetFont(own, fs.size * (fs.face == "title" and .85 or .95), "") else fs:SetFont(FACE[fs.face], fs.size, "") end
+end
+local lettered = setmetatable({}, { __mode = "k" }) -- every text with one of our fonts
+function S.Size(fs, size) if fs.size ~= size then fs.size = size; SetFace(fs) end end
 function S.Font(fs, face, size, color, light)
   fs.face, fs.size = face, size
-  fs:SetFont(FACE[face], size, "")
+  lettered[fs] = true
+  SetFace(fs)
   if color then S.Color(fs, color) end
   if light then fs:SetShadowOffset(0, 0) else fs:SetShadowOffset(1, -1); fs:SetShadowColor(0, 0, 0, .7) end
   return fs
 end
+function S.Letters() for fs in pairs(lettered) do SetFace(fs) end end
 function S.SetText(fs, text)
   text = text or ""
-  local plain = not text:find("[\128-\255]")
-  if plain then fs:SetFont(FACE[fs.face], fs.size, "")
-  else
-    local own = GameFontNormal and GameFontNormal.GetFont and GameFontNormal:GetFont()
-    if own then fs:SetFont(own, fs.size * (fs.face == "title" and .85 or .95), "") end
-  end
+  fs.foreign = text:find("[\128-\255]") ~= nil
+  SetFace(fs)
   fs:SetText(text)
 end
 
@@ -127,10 +173,16 @@ function S.Banner(fr, inset, h, shade)
   b.tex = fr:CreateTexture(nil, "BORDER")
   b.tex:SetPoint("TOPLEFT", inset, -inset); b.tex:SetPoint("TOPRIGHT", -inset, -inset); b.tex:SetHeight(h)
   b.shade = fr:CreateTexture(nil, "BORDER", nil, 1)
-  b.shade:SetAllPoints(b.tex); b.shade:SetColorTexture(.03, .11, .14, shade or .5)
+  b.shade:SetAllPoints(b.tex)
+  b.line = fr:CreateTexture(nil, "BORDER", nil, 2)
+  b.line:SetPoint("TOPLEFT", b.tex, "BOTTOMLEFT"); b.line:SetPoint("TOPRIGHT", b.tex, "BOTTOMRIGHT"); b.line:SetHeight(1); b.line:SetColorTexture(.62, .48, .22, .8)
+  S.Painted(b.shade, function()
+    b.tex:SetAlpha(S.wow and 0 or 1); b.line:SetShown(S.wow)
+    if S.wow then b.shade:SetColorTexture(.16, .11, .05, .85) else b.shade:SetColorTexture(.03, .11, .14, shade or .5) end
+  end)
   function b.Set(file, w, mid)
-    b.tex:SetTexture(file)
-    local part = math.min(1, 4 * h / w)
+    b.tex:SetTexture(file); b.tex:SetHeight(b.h)
+    local part = math.min(1, 4 * b.h / w)
     local top = math.max(0, math.min(1 - part, (mid or .6) - part / 2))
     b.tex:SetTexCoord(0, 1, top, top + part)
   end
@@ -170,19 +222,33 @@ end
 
 function S.Panel(fr, kind, edge)
   if not fr.SetBackdrop then return end
-  edge = edge or 12
-  local inset = edge >= 14 and 4 or 3
-  fr:SetBackdrop({ bgFile = WHITE, edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = edge,
-    insets = { left = inset, right = inset, top = inset, bottom = inset } })
+  fr.edge = edge or 12
+  fr.kind = kind or "panel"
+  S.Border(fr)
   S.Tint(fr, kind)
+end
+
+-- a window has the game's metal border in the World of Warcraft look (fr.overlay = lies on the game world, keeps the thin one)
+function S.Border(fr)
+  local metal = S.wow and fr.kind == "panel" and fr.edge >= 14 and not fr.overlay
+  if fr.metal == metal then return end
+  fr.metal = metal
+  local inset = metal and 5 or fr.edge >= 14 and 4 or 3
+  fr:SetBackdrop({ bgFile = WHITE, edgeFile = metal and "Interface\\DialogFrame\\UI-DialogBox-Border" or "Interface\\Tooltips\\UI-Tooltip-Border",
+    edgeSize = metal and 20 or fr.edge, insets = { left = inset, right = inset, top = inset, bottom = inset } })
 end
 
 function S.Tint(fr, kind)
   fr.kind = kind or "panel"
-  if not painted[fr] then painted[fr] = function() S.Tint(fr, fr.kind) end end
+  if not painted[fr] then painted[fr] = function() if fr.edge then S.Border(fr) end S.Tint(fr, fr.kind) end end
+  if fr.skin then -- a button: the game's red one instead of a box
+    fr.skin:SetShown(S.wow)
+    if S.wow then fr:SetBackdropColor(0, 0, 0, 0); fr:SetBackdropBorderColor(0, 0, 0, 0); return end
+  end
   local c = S.COLORS[fr.kind]
+  local e = S.wow and fr.overlay and fr.kind == "panel" and S.COLORS.over.edge or c.edge -- white is for the metal border
   fr:SetBackdropColor(c.bg[1], c.bg[2], c.bg[3], c.bg[4])
-  fr:SetBackdropBorderColor(c.edge[1], c.edge[2], c.edge[3], c.edge[4])
+  fr:SetBackdropBorderColor(e[1], e[2], e[3], e[4])
 end
 
 local function Tip(b, text, sub)
@@ -311,7 +377,7 @@ function S.RoundButton(parent, name, glyph, tip, sub)
   b:SetScript("OnMouseDown", function(self) self.icon:SetPoint("CENTER", 1, -1) end)
   b:SetScript("OnMouseUp", function(self) self.icon:SetPoint("CENTER") end)
   if tip then Tip(b, tip, sub) end
-  Paint(b)
+  S.Painted(b, function() Paint(b) end)
   return b
 end
 
@@ -320,8 +386,13 @@ function S.Button(parent, text, w, h, name, template, kind)
   kind = kind or "button"
   local b = CreateFrame("Button", name, parent, template or "BackdropTemplate")
   b:SetSize(w, h)
+  b.skin = b:CreateTexture(nil, "BACKGROUND")
+  b.skin:SetAllPoints(); b.skin:SetTexCoord(0, .625, 0, .6875)
+  local function Skin(state) b.skin:SetTexture("Interface\\Buttons\\UI-Panel-Button-" .. state); b.skin:SetTexCoord(0, .625, 0, .6875) end
+  Skin("Up")
   S.Panel(b, kind, 10)
   local look = S.COLORS[kind]
+  local function Ink(self) local c = S.wow and S.CREAM or look.text; self.t:SetTextColor(c[1], c[2], c[3]) end
   b.t = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   S.Font(b.t, "label", 12, look.text)
   b.t:SetPoint("CENTER", 0, 0)
@@ -330,17 +401,17 @@ function S.Button(parent, text, w, h, name, template, kind)
   b.hl = b:CreateTexture(nil, "HIGHLIGHT")
   b.hl:SetPoint("TOPLEFT", 3, -3); b.hl:SetPoint("BOTTOMRIGHT", -3, 3)
   b.hl:SetColorTexture(1, 1, 1, .10)
-  b:SetScript("OnEnter", function(self) if self:IsEnabled() then self:SetBackdropBorderColor(S.GOLD[1], S.GOLD[2], S.GOLD[3], 1) end end)
-  b:SetScript("OnLeave", function(self) local e = look.edge; if self:IsEnabled() then self:SetBackdropBorderColor(e[1], e[2], e[3], e[4]) end end)
-  b:SetScript("OnMouseDown", function(self) if self:IsEnabled() then self.t:SetPoint("CENTER", 1, -1) end end)
-  b:SetScript("OnMouseUp", function(self) self.t:SetPoint("CENTER", 0, 0) end)
-  local function Off(self) self.t:SetTextColor(.55, .55, .55); self:SetBackdropBorderColor(.35, .35, .35, 1) end
+  b:SetScript("OnEnter", function(self) if self:IsEnabled() and not S.wow then self:SetBackdropBorderColor(S.GOLD[1], S.GOLD[2], S.GOLD[3], 1) end end)
+  b:SetScript("OnLeave", function(self) local e = look.edge; if self:IsEnabled() and not S.wow then self:SetBackdropBorderColor(e[1], e[2], e[3], e[4]) end end)
+  b:SetScript("OnMouseDown", function(self) if self:IsEnabled() then self.t:SetPoint("CENTER", 1, -1); Skin("Down") end end)
+  b:SetScript("OnMouseUp", function(self) self.t:SetPoint("CENTER", 0, 0); Skin(self:IsEnabled() and "Up" or "Disabled") end)
+  local function Off(self) self.t:SetTextColor(.55, .55, .55); Skin("Disabled"); if not S.wow then self:SetBackdropBorderColor(.35, .35, .35, 1) end end
   b:SetScript("OnDisable", Off)
-  b:SetScript("OnEnable", function(self) self.t:SetTextColor(look.text[1], look.text[2], look.text[3]); S.Tint(self, kind) end)
+  b:SetScript("OnEnable", function(self) Skin("Up"); Ink(self); S.Tint(self, kind) end)
   painted[b.t] = nil -- its text is coloured with it
   painted[b] = function()
-    S.Tint(b, b.kind)
-    if b:IsEnabled() then b.t:SetTextColor(look.text[1], look.text[2], look.text[3]) else Off(b) end
+    S.Border(b); S.Tint(b, b.kind)
+    if b:IsEnabled() then Ink(b) else Off(b) end
   end
   return b
 end
@@ -367,7 +438,8 @@ function S.Marks(r)
   r.icon:SetSize(18, 18); r.icon:SetPoint("CENTER", r.tile, "CENTER")
 end
 function S.Mark(r, idx, s, current, done)
-  r.no:SetFont(FACE.title, idx > 99 and 11 or 15, "")
+  local no = r.noSize or 15
+  S.Size(r.no, idx > 99 and no * .73 or no)
   r.no:SetText(idx)
   local disc, ink = current and S.FLAG or S.STONE, current and S.WHITE or S.INK
   r.disc:SetVertexColor(disc[1], disc[2], disc[3])
@@ -376,7 +448,13 @@ function S.Mark(r, idx, s, current, done)
   local name = GF.Guide.Icon(s)
   local tile = TILE[KIND[name] or "go"]
   r.tile:SetVertexColor(tile[1], tile[2], tile[3], done and .4 or 1)
-  S.Glyph(r.icon, done and "check" or name)
+  r.tile:SetShown(not S.wow and not r.noTile); r.icon:SetShown(not r.noTile)
+  if S.wow then
+    r.icon:SetSize(22, 22); S.Art(r.icon, S.ART[done and "check" or name] or S.ART.step)
+  else
+    r.icon:SetSize(18, 18); S.Glyph(r.icon, done and "check" or name)
+  end
+  r.icon:SetAlpha(S.wow and done and .5 or 1)
 end
 
 -- the road under the stones: one winding strip behind all steps. Set(from, to): distances from the top of `parent`
@@ -386,8 +464,9 @@ function S.Road(parent, x)
   S.Dye(t, S.ROAD)
   return { tex = t, Set = function(from, to)
     local h = to - from
-    t:SetShown(h > 4)
-    if h <= 4 then return end
+    local on = h > 4 and not S.wow
+    t:SetShown(on)
+    if not on then return end
     t:ClearAllPoints(); t:SetPoint("TOPLEFT", parent, "TOPLEFT", x + 16 - 13.5, -from); t:SetHeight(h)
     t:SetTexCoord(0, 1, 0, h / 81)
   end }
@@ -399,7 +478,11 @@ function S.Sign(parent)
   g.rect = parent:CreateTexture(nil, "BORDER"); g.rect:SetPoint("TOPLEFT"); g.rect:SetPoint("BOTTOMLEFT")
   g.tip = parent:CreateTexture(nil, "BORDER"); g.tip:SetTexture(MEDIA .. "tip"); g.tip:SetWidth(13)
   g.tip:SetPoint("TOPLEFT", g.rect, "TOPRIGHT"); g.tip:SetPoint("BOTTOMLEFT", g.rect, "BOTTOMRIGHT")
-  function g.Set(w, c) g.rect:SetWidth(w); g.rect:SetColorTexture(c[1], c[2], c[3], 1); g.tip:SetVertexColor(c[1], c[2], c[3], 1) end
+  function g.Set(w, c)
+    if S.wow then c = S.COLORS.bar.bg end
+    g.tip:SetShown(not S.wow)
+    g.rect:SetWidth(w); g.rect:SetColorTexture(c[1], c[2], c[3], 1); g.tip:SetVertexColor(c[1], c[2], c[3], 1)
+  end
   return g
 end
 
@@ -513,14 +596,21 @@ local function PlaceAct()
   b:SetAlpha(1); b:Show()
 end
 
+-- a step in the size of the panel
+local function SizeRow(r)
+  r:SetWidth(RowW())
+  r.ring:SetSize(Z.stone, Z.stone); r.disc:SetSize(Z.stone - 5, Z.stone - 5); r.noSize, r.noTile = Z.no, not Z.tile
+  r.hl:SetPoint("TOPLEFT", Z.stone + 4, 3)
+  r.text:ClearAllPoints(); r.text:SetPoint("TOPLEFT", Z.text, Z.tile and -6 or -3)
+end
+
 local function Row(i)
   local r = CreateFrame("Button", "OpenGuideTrackerRow" .. i, f)
-  r:SetWidth(ROW_W)
   r.hl = r:CreateTexture(nil, "HIGHLIGHT")
-  r.hl:SetPoint("TOPLEFT", 34, 3); r.hl:SetPoint("BOTTOMRIGHT", 4, 1); S.Fill(r.hl, S.HOVER)
+  r.hl:SetPoint("BOTTOMRIGHT", 4, 1); S.Fill(r.hl, S.HOVER)
   S.Marks(r)
   r.text = S.Font(r:CreateFontString(nil, "OVERLAY", "OpenGuideText"), "body", 14, S.INK, true)
-  r.text:SetPoint("TOPLEFT", TEXT_X, -6); r.text:SetWordWrap(true)
+  r.text:SetWordWrap(true)
   r.text:SetJustifyH("LEFT"); r.text:SetJustifyV("TOP"); r.text:SetSpacing(2)
   r.sub = S.Font(r:CreateFontString(nil, "OVERLAY", "OpenGuideText"), "note", 13, S.INK, true)
   r.sub:SetWordWrap(true); r.sub:SetJustifyH("LEFT"); r.sub:SetSpacing(1)
@@ -539,13 +629,14 @@ local function Row(i)
     if not self.idx then return end
     if button == "RightButton" then T.RowMenu(self) else GF.Run.Goto(self.idx) end
   end)
+  SizeRow(r)
   return r
 end
 
 -- section dropdown: every section with its done / total, a click jumps to its first step
 local function MenuRow(i)
   local r = CreateFrame("Button", "OpenGuideSectionMenuRow" .. i, menu)
-  r:SetSize(ROW_W - 12, 20)
+  r:SetSize(RowW() - 12, 20)
   r.hl = r:CreateTexture(nil, "HIGHLIGHT"); r.hl:SetAllPoints(); S.Fill(r.hl, S.PICKED)
   r.no = r:CreateFontString(nil, "OVERLAY", "OpenGuideFaint"); r.no:SetPoint("LEFT", 6, 0); r.no:SetWidth(18); r.no:SetJustifyH("RIGHT")
   r.count = r:CreateFontString(nil, "OVERLAY", "OpenGuideSmall"); r.count:SetPoint("RIGHT", -6, 0)
@@ -606,7 +697,7 @@ end
 local function ToggleMenu(parts)
   if not menu then
     menu = CreateFrame("Frame", "OpenGuideSectionMenu", f, "BackdropTemplate")
-    menu:SetFrameStrata("DIALOG"); menu:SetWidth(ROW_W)
+    menu:SetFrameStrata("DIALOG")
     S.Panel(menu, "card", 12)
     menu:EnableMouse(true); menu:EnableMouseWheel(true)
     menu:SetScript("OnMouseWheel", function(self, d) self.off = (self.off or 0) - d; FillMenu() end)
@@ -617,6 +708,8 @@ local function ToggleMenu(parts)
   local g = GF.Run.Guide()
   if not g then return end
   menu.parts = parts
+  menu:SetWidth(RowW())
+  for _, r in ipairs(menu.rows) do r:SetWidth(RowW() - 12) end
   menu:ClearAllPoints(); menu:SetPoint("TOPLEFT", parts and f.parts or f.bar, "BOTTOMLEFT", 0, -2)
   -- open with the current one in view
   local _, cur = MenuItems(g)
@@ -635,8 +728,8 @@ end
 -- how high the panel may get: it stops above the action bars. In its own units (the player can scale it)
 local function Room()
   local scale, top = f:GetScale() or 1, f:GetTop()
-  if type(top) ~= "number" then return MAX_H end
-  return math.min(MAX_H, top - KEEP_BELOW / scale)
+  if type(top) ~= "number" then return Z.max end
+  return math.min(Z.max, top - KEEP_BELOW / scale)
 end
 
 local function GotoPart(delta)
@@ -650,13 +743,42 @@ function T.ShowParts()
   if not (menu and menu:IsShown() and menu.parts) then ToggleMenu(true) end
 end
 
+local function Scale() return math.max(.7, math.min(1.5, UI().trackerScale or 1)) * Z.scale end
+-- a new scale; the top left corner stays where it is
+local function Rescale()
+  local left, top, old, s = f:GetLeft(), f:GetTop(), f:GetScale(), Scale()
+  f:SetScale(s)
+  if left and top and s ~= old then UI().trackerPos = { left * old / s, top * old / s }; Place() end
+end
+-- the parts of the panel that have two sizes
+local function SizePanel()
+  f:SetWidth(Z.w)
+  f.banner.h = Z.head; f.scene = nil
+  f.dir:SetSize(Z.dir, Z.dir); f.dir.arrow:SetSize(Z.dir * .55, Z.dir * .55); f.icon:SetSize(Z.dir * .4, Z.dir * .4)
+  f.dir:ClearAllPoints(); f.dir:SetPoint("TOPLEFT", 9, Z.tile and -7 or -9)
+  S.Size(f.title, Z.title)
+  local x = Z.dir + 16
+  f.title:ClearAllPoints(); f.title:SetPoint("TOPLEFT", x, Z.tile and -11 or -9); f.title:SetPoint("RIGHT", Z.tile and f.hlBtn or f.menu, "LEFT", -6, 0)
+  f.where:ClearAllPoints(); f.where:SetPoint("TOPLEFT", x, Z.tile and -31 or -25); f.where:SetPoint("RIGHT", -10, 0)
+  f.arrowBtn:SetShown(Z.tile); f.hlBtn:SetShown(Z.tile) -- small: /og arrow and /og highlight
+  f.parts.Resize(); f.bar.Resize()
+  for _, r in ipairs(rows) do SizeRow(r) end
+end
+function T.Resize()
+  Z = S.Compact() and SIZES.compact or SIZES.normal
+  if not f then return end
+  if menu then menu:Hide() end
+  SizePanel(); Rescale(); T.Refresh()
+end
+
 function T.Create()
   if f then return f end
+  Z = S.Compact() and SIZES.compact or SIZES.normal
   f = CreateFrame("Frame", "OpenGuideTracker", UIParent, "BackdropTemplate")
-  f:SetWidth(W)
+  f.overlay = true
   S.Panel(f, "panel", 14)
   f:SetFrameStrata("MEDIUM")
-  f:SetScale(math.max(.7, math.min(1.5, UI().trackerScale or 1)))
+  f:SetScale(Scale())
   f:SetClampedToScreen(true); f:SetMovable(true); f:EnableMouse(true); f:EnableMouseWheel(true)
   f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", function(self)
@@ -667,12 +789,8 @@ function T.Create()
   -- wheel: scroll the step list; with Ctrl: size of the panel
   f:SetScript("OnMouseWheel", function(self, d)
     if IsControlKeyDown and IsControlKeyDown() then
-      local s = math.max(.7, math.min(1.5, (UI().trackerScale or 1) + d * .05))
-      local left, top, old = self:GetLeft(), self:GetTop(), self:GetScale()
-      UI().trackerScale = s
-      self:SetScale(s)
-      UI().trackerPos = { left * old / s, top * old / s }
-      Place(); PlaceAct()
+      UI().trackerScale = math.max(.7, math.min(1.5, (UI().trackerScale or 1) + d * .05))
+      Rescale(); PlaceAct()
     elseif d > 0 or not T.atEnd then
       T.scroll = (T.scroll or 0) - d
       T.Refresh()
@@ -720,17 +838,15 @@ function T.Create()
   f.Switch = Switch
   f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   S.Font(f.title, "title", 17, S.CREAM)
-  f.title:SetPoint("TOPLEFT", 56, -11); f.title:SetPoint("RIGHT", f.hlBtn, "LEFT", -6, 0)
   f.title:SetJustifyH("LEFT"); f.title:SetWordWrap(false)
   f.where = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   S.Font(f.where, "label", 11, S.GOLD)
-  f.where:SetPoint("TOPLEFT", 56, -31); f.where:SetPoint("RIGHT", -10, 0); f.where:SetJustifyH("LEFT"); f.where:SetWordWrap(false)
+  f.where:SetJustifyH("LEFT"); f.where:SetWordWrap(false)
 
   -- a bar: a sign with a name (click: the list), the arrows to the ones before and after. One for the section; a guide with
   -- parts has one for the part above it
   local function Bar(name, what, go, open)
     local b = CreateFrame("Frame", nil, f)
-    b:SetHeight(28)
     local function Way(way, glyph, tip) return S.IconButton(b, "OpenGuideTracker" .. way, { file = MEDIA .. "glyphs\\" .. glyph }, 16, tip, nil, S.INK) end
     local nxt = Way(name == "Section" and "Next" or name .. "Next", "right", "Next " .. what); nxt:SetPoint("RIGHT", 2, 0)
     nxt:SetScript("OnClick", function() go(1) end)
@@ -745,6 +861,7 @@ function T.Create()
     label:SetPoint("LEFT", 11, 0); label:SetWordWrap(false); label:SetJustifyH("LEFT")
     local down = sec:CreateTexture(nil, "ARTWORK")
     down:SetSize(14, 14); down:SetPoint("LEFT", label, "RIGHT", 4, 0); S.Glyph(down, "down"); down:SetVertexColor(1, .965, .863)
+    function b.Resize() b:SetHeight(Z.bar); S.Size(label, Z.label) end
     function b.Set(y, text, k, n, color)
       b:ClearAllPoints(); b:SetPoint("TOPLEFT", PAD, -y); b:SetPoint("TOPRIGHT", -PAD, -y); b:Show()
       local many = n > 1
@@ -755,7 +872,7 @@ function T.Create()
       label:SetWidth(0)
       S.SetText(label, text)
       local extra = many and 34 or 16
-      local room = ROW_W - (many and 84 or 0) - 13 - 11 - extra
+      local room = RowW() - (many and 84 or 0) - 13 - 11 - extra
       if label:GetStringWidth() > room then label:SetWidth(room) end
       local w = 11 + math.min(room, label:GetStringWidth()) + extra - 8
       sign.Set(w, color); sec:SetWidth(w + 13)
@@ -775,6 +892,7 @@ function T.Create()
   f.foot = f:CreateFontString(nil, "OVERLAY", "OpenGuideFaint")
   f.foot:SetPoint("TOP", f.prog, "BOTTOM", 0, -5); f.foot:SetJustifyH("CENTER")
   rows = {}
+  SizePanel()
   f:Hide()
   return f
 end
@@ -880,11 +998,11 @@ local function Fill(r, idx, s, current, done, ticked)
   r.idx = idx
   done = done or ticked
   S.Mark(r, idx, s, current, done)
-  local tw = ROW_W - TEXT_X
+  local tw = RowW() - Z.text
   r.text:SetWidth(tw); r.sub:SetWidth(tw)
   S.SetText(r.text, done and (S.Hex.DONE .. GF.Guide.Plain(s.text) .. "|r") or GF.Guide.Render(s.text, S.light, GF.Guide.TipOf(s, S.ZoneId)))
-  local h = 6 + r.text:GetStringHeight() + 4
-  local function Under(fs, x) fs:ClearAllPoints(); fs:SetPoint("TOPLEFT", r, "TOPLEFT", TEXT_X + (x or 0), -h) end
+  local h = (Z.tile and 6 or 3) + r.text:GetStringHeight() + 4
+  local function Under(fs, x) fs:ClearAllPoints(); fs:SetPoint("TOPLEFT", r, "TOPLEFT", Z.text + (x or 0), -h) end
   -- the note, on the step to do now
   local sub = current and s.note or ""
   S.SetText(r.sub, sub)
@@ -905,7 +1023,7 @@ local function Fill(r, idx, s, current, done, ticked)
     if tip then name = "|Hog:" .. tip .. "|h" .. name .. "|h" end
     local counts = COUNTED[d.type] and (g.need or 1) >= 1
     S.SetText(o.name, counts and name or (name .. ": " .. S.Hex.SOFT .. GF.Guide.Finish(d) .. "|r"))
-    o.icon:ClearAllPoints(); o.icon:SetPoint("TOPLEFT", r, "TOPLEFT", TEXT_X + 2, -(h + 5))
+    o.icon:ClearAllPoints(); o.icon:SetPoint("TOPLEFT", r, "TOPLEFT", Z.text + 2, -(h + 5))
     o.count:ClearAllPoints(); o.count:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, -h - 1.5)
     o.count:SetText(counts and ("%d/%d"):format(g.have, g.need) or g.done and "done" or "")
     local c = g.done and S.LEAF or S.INK
@@ -913,14 +1031,15 @@ local function Fill(r, idx, s, current, done, ticked)
     h = h + 18
   end
   -- the place, and what finishes the step
-  local place = not done and s.at and ("%s %.1f, %.1f"):format(MapName(s.at.map), s.at.x, s.at.y) or nil
+  local small = not Z.tile -- the small panel: the place on the step to do now only, no "Done when"
+  local place = not done and s.at and (current or not small) and ("%s %.1f, %.1f"):format(MapName(s.at.map), s.at.x, s.at.y) or nil
   r.pin:SetShown(place ~= nil); r.place:SetShown(place ~= nil)
   local x = 0
   if place then
     S.SetText(r.place, "|Hog:zone:" .. s.at.map .. "|h" .. place .. "|h"); Under(r.place, 14); r.pin:ClearAllPoints(); r.pin:SetPoint("RIGHT", r.place, "LEFT", -4, 0)
     x = 14 + r.place:GetStringWidth() + 12
   end
-  local when = not done and not s.goals and ("Done when " .. GF.Guide.Finish(s.done)) or ""
+  local when = not done and not s.goals and not small and ("Done when " .. GF.Guide.Finish(s.done)) or ""
   r.when:SetText(when); r.when:SetShown(when ~= "")
   if when ~= "" and place and x + r.when:GetStringWidth() > tw then h = h + 16; x = 0 end -- no room beside the place
   if when ~= "" then Under(r.when, x) end
@@ -935,7 +1054,7 @@ local function Fill(r, idx, s, current, done, ticked)
   -- the buttons stand on the last line when it leaves room, else under it
   local need = (go and 66 or 0) + (wantAct and 102 or 0)
   if need > 0 then h = h + ((x + (when ~= "" and r.when:GetStringWidth() or 0) + need <= tw and not s.goals) and 6 or 26) end
-  r:SetHeight(math.max(32, h))
+  r:SetHeight(math.max(Z.row, h))
 end
 
 function T.Refresh()
@@ -970,7 +1089,7 @@ function T.Refresh()
   local scene = GF.Scenes.Of(g)
   if f.scene ~= scene then
     f.scene = scene
-    f.banner.Set(GF.Scenes.Wide(scene), W - 8)
+    f.banner.Set(GF.Scenes.Wide(scene), Z.w - 8)
   end
   local band = GF.Scenes.BAND[scene]
   f.dir.at = near and step.at or nil
@@ -985,9 +1104,9 @@ function T.Refresh()
   f.Switch(f.arrowBtn, GF.Arrow.On()); f.Switch(f.hlBtn, GF.Highlight.On())
 
   -- the bars: the part, the section. A part without sections of its own needs no second bar
-  local top = 60
-  if whole then f.parts.Set(top, g.title, g.part, #g.parts, S.FLAG); top = top + 34 else f.parts:Hide() end
-  if whole and #secs == 1 then f.bar:Hide() else f.bar.Set(top, sec.name, si, #secs, band); top = top + 36 end
+  local top = Z.head + 10
+  if whole then f.parts.Set(top, g.title, g.part, #g.parts, S.FLAG); top = top + Z.bar + 6 else f.parts:Hide() end
+  if whole and #secs == 1 then f.bar:Hide() else f.bar.Set(top, sec.name, si, #secs, band); top = top + Z.bar + 8 end
 
   -- the steps that fit: one done step above the current one, the rest below; the wheel moves the window
   local room, stop = Room() - FOOT, sec.to
@@ -1003,7 +1122,7 @@ function T.Refresh()
       Fill(r, i, g.steps[i], i == idx, i < idx, i == idx and curDone)
       if k > 1 and r:GetHeight() - y > room then r:Hide() break end
       r:Show()
-      y, last = y - r:GetHeight() - S.STEP_GAP, i
+      y, last = y - r:GetHeight() - Z.gap, i
     end
     return last, y
   end
@@ -1024,7 +1143,7 @@ function T.Refresh()
   end
   T.atEnd = last >= sec.to
   local hidden = UI().trackerMin and 0 or total - (last - from + 1)
-  f.road.Set(top - 22, -y - S.STEP_GAP)
+  f.road.Set(top - 22, -y - Z.gap)
   -- footer
   local doneSteps = math.min(idx - 1 + (curDone and 1 or 0), n)
   f.prog:ClearAllPoints()

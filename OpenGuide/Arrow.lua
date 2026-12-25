@@ -278,7 +278,7 @@ function A.Create()
   end
   local n = CreateFrame("Frame", nil, f, "BackdropTemplate")
   n:SetSize(100, 23); n:SetPoint("TOP", f, "TOP", 0, -80)
-  S.Panel(n, "dark", 8)
+  S.Panel(n, "over", 8)
   n.step = S.Font(n:CreateFontString(nil, "OVERLAY", "GameFontHighlight"), "title", 15, S.CREAM); n.step:SetPoint("LEFT", 10, 0)
   n.far = S.Font(n:CreateFontString(nil, "OVERLAY", "GameFontHighlight"), "label", 12, S.GOLD); n.far:SetPoint("RIGHT", -10, 0)
   n.zone = S.Font(n:CreateFontString(nil, "OVERLAY", "GameFontHighlight"), "label", 11, S.CREAM); n.zone:SetPoint("TOP", n, "BOTTOM", 0, -2)

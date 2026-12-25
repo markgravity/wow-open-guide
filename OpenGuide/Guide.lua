@@ -142,6 +142,7 @@ G.VIDEO = {
   { "^https://www%.youtube%.com/watch%?v=([%w_%-]+)$", 11, 11 },
   { "^https://www%.youtube%.com/shorts/([%w_%-]+)$", 11, 11 },
   { "^https://www%.facebook%.com/reel/(%d+)$", 8, 20 },
+  { "^https://www%.facebook%.com/share/r/([%w_%-]+)/$", 6, 20 },
   { "^https://fb%.watch/([%w_%-]+)/$", 4, 20 },
 }
 function G.ValidVideo(v)
@@ -168,7 +169,8 @@ function G.VideoUrl(link)
     url = id and ("https://www.youtube.com/watch?v=" .. id)
   elseif host == "facebook.com" then
     local id = path:match("^reel/(%d+)")
-    url = id and ("https://www.facebook.com/reel/" .. id)
+    local share = path:match("^share/r/([%w_%-]+)") -- the Share button of the phone app
+    url = id and ("https://www.facebook.com/reel/" .. id) or share and ("https://www.facebook.com/share/r/" .. share .. "/")
   elseif host == "fb.watch" then
     local id = path:match("^([%w_%-]+)")
     url = id and ("https://fb.watch/" .. id .. "/")

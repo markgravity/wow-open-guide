@@ -55,6 +55,7 @@ Exactly one of these spellings, nothing before or after it:
 | `https://www.youtube.com/watch?v=<id>` | 11 characters of `A-Z a-z 0-9 - _` |
 | `https://www.youtube.com/shorts/<id>` | the same |
 | `https://www.facebook.com/reel/<id>` | 8-20 digits |
+| `https://www.facebook.com/share/r/<id>/` | 6-20 characters of `A-Z a-z 0-9 - _` |
 | `https://fb.watch/<id>/` | 4-20 characters of `A-Z a-z 0-9 - _` |
 
 The builder makes them from what people paste (`youtu.be`, `m.youtube.com`, links with more parameters).

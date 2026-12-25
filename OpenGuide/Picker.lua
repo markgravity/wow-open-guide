@@ -8,7 +8,7 @@ local W, H = 560, 610
 local HEAD, FOOT, COLS, GAP = 104, 176, 3, 10 -- the picture on top, the sheet and the buttons at the bottom, posters in a row
 local LIST_W = W - 16 - 32
 local PW, ART = math.floor((LIST_W - (COLS - 1) * GAP) / COLS), 100
-local PH = 4 + ART + 96 + 4
+local PH, PH_WOW = 4 + ART + 96 + 4, 4 + 112 + 4 -- the World of Warcraft look has no picture
 local S = GF.Tracker.Style
 local f, rows, sel, box
 
@@ -32,6 +32,7 @@ local function Window(name, w, h, strata, kind)
   fr:EnableMouse(true); fr:SetMovable(true); fr:RegisterForDrag("LeftButton"); fr:SetClampedToScreen(true)
   fr:SetScript("OnDragStart", fr.StartMoving); fr:SetScript("OnDragStop", fr.StopMovingOrSizing)
   S.Panel(fr, kind or "panel", 16)
+  S.Window(fr)
   tinsert(UISpecialFrames, name)
   return fr
 end
@@ -110,7 +111,7 @@ end
 local function Badge(r, bg, fg)
   local b = CreateFrame("Frame", nil, r)
   b:SetHeight(17)
-  b.bg = b:CreateTexture(nil, "ARTWORK"); b.bg:SetAllPoints(); b.bg:SetColorTexture(bg[1], bg[2], bg[3], bg[4] or 1)
+  b.bg = b:CreateTexture(nil, "ARTWORK"); b.bg:SetAllPoints(); S.Fill(b.bg, bg)
   b.t = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); S.Font(b.t, "label", 11, fg, not bg[4]); b.t:SetPoint("CENTER", 0, 0)
   function b.Set(text) b:SetShown(text ~= nil); b.t:SetText(text or ""); b:SetWidth(b.t:GetStringWidth() + 12) end
   return b
@@ -139,7 +140,7 @@ local function Row(i)
   r.art = r:CreateTexture(nil, "BORDER"); r.art:SetPoint("TOPLEFT", 4, -4); r.art:SetPoint("TOPRIGHT", -4, -4); r.art:SetHeight(ART)
   local part = ART / (PW - 8)
   r.art.top = .86 - part
-  r.band = r:CreateTexture(nil, "BORDER"); r.band:SetPoint("TOPLEFT", r.art, "BOTTOMLEFT"); r.band:SetPoint("BOTTOMRIGHT", -4, 4)
+  r.band = r:CreateTexture(nil, "BORDER"); r.band:SetPoint("BOTTOMRIGHT", -4, 4)
   r.hl = r:CreateTexture(nil, "HIGHLIGHT"); r.hl:SetPoint("TOPLEFT", 4, -4); r.hl:SetPoint("BOTTOMRIGHT", -4, 4); r.hl:SetColorTexture(1, 1, 1, .08)
   r.flag = r:CreateTexture(nil, "ARTWORK"); r.flag:SetTexture(S.MEDIA .. "pennant"); r.flag:SetSize(74, 18); r.flag:SetPoint("TOPLEFT", 4, -12)
   r.side = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); S.Font(r.side, "label", 11, { 1, 1, 1 }, true); r.side:SetPoint("LEFT", r.flag, "LEFT", 7, 0)
@@ -177,9 +178,13 @@ function P.Create()
   S.Font(f.help, "label", 12, S.CREAM); f.help:ClearAllPoints(); f.help:SetPoint("TOPLEFT", 68, -45)
 
   -- light or dark
-  f.theme = S.IconButton(f, "OpenGuidePickerTheme", { file = S.MEDIA .. "moon" }, 18, function() return S.light and "Dark windows" or "Light windows" end, "Changes the tracker, this window and the builder (/og dark, /og light).", S.CREAM)
+  f.theme = S.IconButton(f, "OpenGuidePickerTheme", { file = S.MEDIA .. "moon" }, 18, function() return "Look: " .. S.THEME_NAMES[S.theme] end, "Click for the next one: Light, Dark, World of Warcraft (/og light, /og dark, /og wow).", S.CREAM)
   f.theme:SetPoint("RIGHT", f.close, "LEFT", -4, 0)
   f.theme:SetScript("OnClick", S.ToggleTheme)
+  f.compact = S.IconButton(f, "OpenGuidePickerCompact", { file = S.MEDIA .. "glyphs\\up" }, 16, function() return S.Compact() and "Size: compact" or "Size: normal" end,
+    "Compact makes the tracker narrow and short, and the windows smaller (/og compact).", S.CREAM)
+  f.compact:SetPoint("RIGHT", f.theme, "LEFT", -4, 0)
+  f.compact:SetScript("OnClick", function() S.SetCompact(not S.Compact()) end)
 
   f.scroll = CreateFrame("ScrollFrame", "OpenGuidePickerScroll", f, "UIPanelScrollFrameTemplate")
   f.scroll:SetPoint("TOPLEFT", 12, -(HEAD + 14)); f.scroll:SetPoint("BOTTOMRIGHT", -36, FOOT)
@@ -227,6 +232,8 @@ end
 function P.Refresh()
   if not f or not f:IsShown() then return end
   f.theme.icon:SetTexture(S.MEDIA .. (S.light and "moon" or "sun"))
+  S.Glyph(f.compact.icon, S.Compact() and "expand" or "up")
+  local PH = S.wow and PH_WOW or PH
   local list = GF.Library.List()
   if sel and not GF.Library.Get(sel) then sel = nil end
   local run = GF.Char().run
@@ -239,13 +246,16 @@ function P.Refresh()
     rows[i] = rows[i] or Row(i)
     local r = rows[i]
     r.id = g.id
-    r:ClearAllPoints()
+    r:ClearAllPoints(); r:SetHeight(PH)
     r:SetPoint("TOPLEFT", f.content, "TOPLEFT", ((i - 1) % COLS) * (PW + GAP), -math.floor((i - 1) / COLS) * (PH + GAP))
     local scene = GF.Scenes.Of(g)
     r.art:SetTexture(GF.Scenes.Poster(scene)); r.art:SetTexCoord(0, 1, r.art.top, .86)
-    local band = GF.Scenes.BAND[scene]
-    r.band:SetColorTexture(band[1], band[2], band[3], 1)
     local side = SIDE[g.faction or ""]
+    local band = S.wow and S.COLORS.card.bg or GF.Scenes.BAND[scene]
+    r.art:SetShown(not S.wow)
+    r.band:SetPoint("TOPLEFT", r, "TOPLEFT", 4, S.wow and -4 or -4 - ART)
+    r.title:SetPoint("TOPLEFT", r.band, "TOPLEFT", 9, S.wow and side and -30 or -7)
+    r.band:SetColorTexture(band[1], band[2], band[3], 1)
     r.flag:SetShown(side ~= nil); r.side:SetText(side and g.faction or "")
     if side then r.flag:SetVertexColor(side[1], side[2], side[3]) end
     S.SetText(r.title, g.title)
