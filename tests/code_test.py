@@ -47,6 +47,9 @@ if mode == "encode" then
     local g = GF.Library.builtin[id]
     print(GF.Share.Encode(g)); print(json(g))
   end
+elseif mode == "code" then
+  local link = io.read("*a"):match('"(.*)"')
+  print(GF.Share.Encode({ v = 1, id = "film", title = "Film", video = link, steps = { { text = link } } }))
 else
   local g, err = GF.Share.Decode(io.read("*a"))
   if not g then print("ERROR " .. tostring(err)) else print(json(g)) end
@@ -89,6 +92,13 @@ def main():
     check(og_code.decode(og_code.encode(odd)) == odd, "Python round trip of odd values")
     back = lua("decode", og_code.encode(odd)).strip()
     check(not back.startswith("ERROR") and json.loads(back) == odd, f"odd values import in the addon ({back[:80]})")
+    link = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+    film = dict(odd, video=link, steps=[{"text": link}])
+    check(og_code.decode(og_code.encode(film)) == film, "Python round trip of a video")
+    back = lua("decode", og_code.encode(film)).strip()
+    check(not back.startswith("ERROR") and json.loads(back) == film, f"a video imports in the addon ({back[:80]})")
+    code = lua("code", json.dumps(link)).strip()
+    check(og_code.decode(code) == {"v": 1, "id": "film", "title": "Film", "video": link, "steps": [{"text": link}]}, "the addon's code with a video decodes in Python")
     bad = dict(odd, steps=[{"text": "x", "macro": "/run print(1)"}])
     check(lua("decode", og_code.encode(bad)).startswith("ERROR"), "the addon still refuses an unsafe guide whoever made the code")
     # the test vector of docs/format.md

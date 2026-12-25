@@ -74,6 +74,17 @@ function P.ShowCode(g)
   b.edit:SetText(code or ""); b:Show(); b.edit:SetFocus(); b.edit:HighlightText()
   return code
 end
+-- the link of a guide's video: the game cannot open a browser, so it is shown to copy
+function P.ShowVideo(id)
+  local g = GF.Library.Get(id)
+  if not (g and g.video) then return end
+  local b = Box()
+  b.title:SetText("Video")
+  b.help:SetText("Copy this link (Ctrl+C) and open it in your browser.")
+  b.ok:Hide(); b.msg:SetText(g.title)
+  b.edit:SetText(g.video); b:Show(); b.edit:SetFocus(); b.edit:HighlightText()
+  return g.video
+end
 function P.Export(id)
   local g = GF.Library.Get(id)
   if g then return P.ShowCode(g) end
@@ -180,6 +191,9 @@ function P.Create()
   S.Panel(f.card, "card", 12)
   f.name = f.card:CreateFontString(nil, "OVERLAY", "GameFontNormal"); S.Font(f.name, "title", 19, S.INK, true)
   f.name:SetPoint("TOPLEFT", 14, -10); f.name:SetPoint("RIGHT", -14, 0); f.name:SetJustifyH("LEFT"); f.name:SetWordWrap(false)
+  f.video = S.Button(f.card, "Video", 56, 22, "OpenGuidePickerVideo"); f.video:SetPoint("TOPRIGHT", -10, -8)
+  f.video:SetScript("OnClick", function() if sel then P.ShowVideo(sel) end end)
+  S.Tip(f.video, "Video", "Shows the link of this guide's video, to copy into your browser.")
   f.meta = f.card:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"); S.Font(f.meta, "label", 11, S.META, true)
   f.meta:SetPoint("BOTTOMLEFT", 14, 10); f.meta:SetPoint("RIGHT", -14, 0); f.meta:SetJustifyH("LEFT"); f.meta:SetWordWrap(false)
   f.info = f.card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -273,6 +287,8 @@ function P.Refresh()
     elseif #secs > 1 then meta[#meta + 1] = ("%d sections"):format(#secs) end
     if g.minLevel and g.minLevel > 1 then meta[#meta + 1] = "level " .. g.minLevel .. "+" end
     if g.faction and g.faction ~= "both" then meta[#meta + 1] = g.faction .. " only" end
+    f.video:SetShown(g.video ~= nil)
+    f.name:SetPoint("RIGHT", g.video and -76 or -14, 0)
     S.SetText(f.name, g.title)
     f.info:SetText(g.desc or "No description.")
     S.SetText(f.meta, table.concat(meta, "  -  "))
@@ -283,7 +299,7 @@ function P.Refresh()
   else
     f.name:SetText("No guide yet")
     f.info:SetText("Import a share code to add one, or make your own with New."); f.meta:SetText("")
-    f.start:Hide(); f.export:Hide(); f.del:Hide(); f.edit:Hide()
+    f.video:Hide(); f.start:Hide(); f.export:Hide(); f.del:Hide(); f.edit:Hide()
   end
 end
 

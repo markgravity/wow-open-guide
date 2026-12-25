@@ -136,6 +136,46 @@ function G.ValidMacro(text)
   return n >= 1
 end
 
+-- `video`: one link to a video of the guide, on YouTube or Facebook. The game cannot open it: the guide list shows it to copy. Only
+-- these spellings are kept, so nothing but a video's own address can be in a guide (the website has the same list, video.js).
+G.VIDEO = {
+  { "^https://www%.youtube%.com/watch%?v=([%w_%-]+)$", 11, 11 },
+  { "^https://www%.youtube%.com/shorts/([%w_%-]+)$", 11, 11 },
+  { "^https://www%.facebook%.com/reel/(%d+)$", 8, 20 },
+  { "^https://fb%.watch/([%w_%-]+)/$", 4, 20 },
+}
+function G.ValidVideo(v)
+  if type(v) ~= "string" then return false end
+  for _, p in ipairs(G.VIDEO) do
+    local id = v:match(p[1])
+    if id and #id >= p[2] and #id <= p[3] then return true end
+  end
+  return false
+end
+-- a link as people copy it (youtu.be, m., tracking parameters ...) -> the spelling above, or nil
+function G.VideoUrl(link)
+  local host, path = tostring(link or ""):gsub("%s", ""):gsub("^[hH][tT][tT][pP][sS]?://", ""):match("^([%w%.%-]+)/(.*)$")
+  if not host then return nil end
+  host = host:lower():gsub("^www%.", ""):gsub("^m%.", "")
+  local url
+  if host == "youtube.com" then
+    local id = path:match("^watch/?%?v=([%w_%-]+)") or path:match("^watch/?%?[^#]*&v=([%w_%-]+)")
+    local short = path:match("^shorts/([%w_%-]+)")
+    id = id or path:match("^live/([%w_%-]+)") or path:match("^embed/([%w_%-]+)")
+    url = short and ("https://www.youtube.com/shorts/" .. short) or id and ("https://www.youtube.com/watch?v=" .. id)
+  elseif host == "youtu.be" then
+    local id = path:match("^([%w_%-]+)")
+    url = id and ("https://www.youtube.com/watch?v=" .. id)
+  elseif host == "facebook.com" then
+    local id = path:match("^reel/(%d+)")
+    url = id and ("https://www.facebook.com/reel/" .. id)
+  elseif host == "fb.watch" then
+    local id = path:match("^([%w_%-]+)")
+    url = id and ("https://fb.watch/" .. id .. "/")
+  end
+  return url and G.ValidVideo(url) and url or nil
+end
+
 function G.ValidPart(name) return str(name, 60) and name ~= "" and not name:find("|", 1, true) end
 function G.ValidateStep(s, i)
   if type(s) ~= "table" then return false, "step " .. i .. ": not a table" end
@@ -184,7 +224,7 @@ end
 function G.Validate(g)
   if type(g) ~= "table" then return false, "not a guide" end
   if g.v ~= G.VERSION then return false, (type(g.v) == "number" and g.v > G.VERSION) and "made by a newer version of the addon" or "unknown guide version" end
-  local keys = { v = 1, id = 1, title = 1, author = 1, faction = 1, minLevel = 1, tags = 1, steps = 1, desc = 1, icon = 1, game = 1 }
+  local keys = { v = 1, id = 1, title = 1, author = 1, faction = 1, minLevel = 1, tags = 1, steps = 1, desc = 1, icon = 1, game = 1, video = 1 }
   for k in pairs(g) do if not keys[k] then return false, "unknown field " .. tostring(k) end end
   if not (type(g.id) == "string" and g.id:match("^[%w%-_]+$") and #g.id <= 60) then return false, "bad id" end
   if not str(g.title, G.MAX_TITLE) or g.title == "" then return false, "title missing or too long" end
@@ -196,6 +236,7 @@ function G.Validate(g)
   end
   if g.author ~= nil and not str(g.author, 60) then return false, "author too long" end
   if g.desc ~= nil and not str(g.desc, 600) then return false, "description too long" end
+  if g.video ~= nil and not G.ValidVideo(g.video) then return false, "the video has to be a YouTube or Facebook Reel link" end
   if g.faction ~= nil and g.faction ~= "both" and g.faction ~= "Alliance" and g.faction ~= "Horde" then return false, "bad faction" end
   if g.minLevel ~= nil and not num(g.minLevel) then return false, "bad minLevel" end
   if g.icon ~= nil and not num(g.icon) then return false, "bad icon" end

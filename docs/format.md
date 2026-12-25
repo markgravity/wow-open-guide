@@ -40,10 +40,24 @@ A guide is plain data: numbers, strings, lists and maps. Never code. Written her
 | `minLevel` | number | optional |
 | `tags` | list of strings | optional, up to 8, each up to 30 bytes |
 | `icon` | number | optional, a client icon file id for the guide list |
+| `video` | string | optional (addon 1.2), one link to a video, see 1.1. In a share code it is **not** in the guide but in the extras after it, see 5.3. |
 | `game` | string | optional (addon 1.2): the version of World of Warcraft the guide is for: `forever`, `retail`, `era`, `tbc`, `mop`. Absent = `forever`; only WoW Forever is supported so far. The addon refuses a guide for another version than the one it runs in. **Leave it out for WoW Forever**: older addons do not know the field. |
 
 Any other field makes the guide invalid. String lengths are counted in **bytes of UTF-8** (Lua's `#`). Numbers must be finite
 and between -1e9 and 1e9.
+
+### 1.1 `video`
+
+Exactly one of these spellings, nothing before or after it:
+
+| link | the id |
+|---|---|
+| `https://www.youtube.com/watch?v=<id>` | 11 characters of `A-Z a-z 0-9 - _` |
+| `https://www.youtube.com/shorts/<id>` | the same |
+| `https://www.facebook.com/reel/<id>` | 8-20 digits |
+| `https://fb.watch/<id>/` | 4-20 characters of `A-Z a-z 0-9 - _` |
+
+The builder makes them from what people paste (`youtu.be`, `m.youtube.com`, links with more parameters).
 
 ## 2. A step
 
@@ -152,7 +166,10 @@ Raw DEFLATE (RFC 1951): no zlib or gzip header, no checksum. Any inflater reads 
 
 ### 5.3 serialize (LibSerialize)
 
-One byte `01` (the serializer's version; accept 1 and 2), then one object: the guide. Each object starts with a type byte:
+One byte `01` (the serializer's version; accept 1 and 2), then one object: the guide. After it there can be a second object, a map
+of **extras** (addon 1.2): so far only `video`, which a reader puts into the guide. Addons before 1.2 pass over it, so a guide with a
+video still imports there. A reader leaves out an extra it does not know or that breaks the rules. The back-references below run on
+from the guide into the extras. Each object starts with a type byte:
 
 | type byte (bits) | meaning |
 |---|---|

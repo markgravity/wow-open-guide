@@ -36,6 +36,43 @@ check(back and back.title == "Demo" and #back.steps == 5 and back.steps[2].done.
 check(GF.Share.Decode("  " .. code:sub(1, 20) .. "\n" .. code:sub(21) .. " "), "whitespace ignored")
 check(GF.Share.Decode("!GPF1!" .. code:sub(6)), "a code from the old name (!GPF1!) still reads")
 check(not GF.Share.Decode(code:sub(1, #code - 6)), "truncated code rejected")
+
+-- the video of a guide: one clean link, kept in the code after the guide
+do
+  local YT, REEL = "https://www.youtube.com/watch?v=dQw4w9WgX_-", "https://www.facebook.com/reel/1234567890123456"
+  for from, to in pairs({
+    [YT] = YT, [REEL] = REEL, ["https://youtu.be/dQw4w9WgX_-?si=abc&t=30"] = YT, ["http://m.youtube.com/watch?app=desktop&v=dQw4w9WgX_-&list=PL1"] = YT,
+    ["youtube.com/watch?v=dQw4w9WgX_-#t=3"] = YT, [" HTTPS://WWW.YouTube.com/live/dQw4w9WgX_-?feature=share\n"] = YT,
+    ["https://youtube.com/shorts/dQw4w9WgX_-?feature=share"] = "https://www.youtube.com/shorts/dQw4w9WgX_-",
+    ["https://m.facebook.com/reel/1234567890123456/?mibextid=x"] = REEL, ["https://fb.watch/aB3-_xyz/?x=1"] = "https://fb.watch/aB3-_xyz/" }) do
+    check(GF.Guide.VideoUrl(from) == to, "video link " .. from .. " -> " .. tostring(GF.Guide.VideoUrl(from)))
+  end
+  for _, bad in ipairs({ "", "x", "javascript:alert(1)", "https://evil.com/watch?v=dQw4w9WgX_-", "https://youtube.com.evil.com/watch?v=dQw4w9WgX_-", "https://evil.com/https://youtu.be/dQw4w9WgX_-",
+    "https://user@youtube.com/watch?v=dQw4w9WgX_-", "https://www.youtube.com/watch?v=short", "https://www.youtube.com/watch?v=dQw4w9WgX_-long", "https://www.youtube.com/@channel",
+    "https://www.facebook.com/somebody", "https://www.facebook.com/reel/abc", "https://fb.watch/" }) do
+    check(GF.Guide.VideoUrl(bad) == nil and not GF.Guide.ValidVideo(bad), "no video link: " .. bad)
+  end
+  check(not GF.Guide.ValidVideo(YT .. "\n") and not GF.Guide.ValidVideo("x" .. YT) and not GF.Guide.ValidVideo(5) and not GF.Guide.ValidVideo({}), "only the exact spelling is valid")
+
+  -- the link is also in a step, so the code refers back from the extras into the guide
+  local g = { v = 1, id = "vid", title = "Video", video = YT, steps = { { text = YT } } }
+  local c = GF.Share.Encode(g)
+  local b, e = GF.Share.Decode(c)
+  check(b and b.video == YT and b.steps[1].text == YT, "a video comes back from the code: " .. tostring(e))
+  check(g.video == YT, "encoding leaves the guide as it was")
+  g.video = "https://evil.com/"; check(not GF.Share.Encode(g), "a guide with another link has no code")
+
+  local ls, ld = LibStub("LibSerialize"), LibStub("LibDeflate")
+  local function Read() return ls:Deserialize((ld:DecompressDeflate(ld:DecodeForPrint(c:sub(6))))) end
+  local ok, first, second = Read()
+  check(ok and first.video == nil and GF.Guide.Validate(first) and second.video == YT, "in the code the video is outside the guide: addons before 1.2 import it")
+  local function Code(...) return "!OG1!" .. ld:EncodeForPrint(ld:CompressDeflate(ls:Serialize(...))) end
+  first.steps[1].text = "x"
+  for _, extra in ipairs({ { video = "https://evil.com/" }, { video = 5 }, { later = { 1 } }, "text", 7 }) do
+    local got = GF.Share.Decode(Code(first, extra))
+    check(got and got.video == nil and got.title == "Video", "an extra that is not known is left out")
+  end
+end
 check(not GF.Share.Decode("hello"), "garbage rejected")
 check(not GF.Share.Decode("!OG2!abc") and not GF.Share.Decode("!GPF2!abc"), "newer version rejected")
 check(not GF.Share.Decode(nil), "nil rejected")

@@ -10,10 +10,10 @@ local B = {}
 GF.Builder = B
 local D, G, S, T = GF.Draft, GF.Guide, GF.Tracker.Style, GF.Tags
 
-local W, H, PAD = 470, 640, 10
+local W, H, PAD = 470, 666, 10
 local CW = W - 2 * PAD              -- width inside the window
 local LIST_W = CW - 26              -- a step row (the scroll bar is on its right)
-local TABS_Y, LIST_Y, FOOT_H = 46, 78, 128
+local TABS_Y, LIST_Y, FOOT_H = 46, 78, 154
 local f, menu
 local TEST = GF.Library.TEST_ID
 local rec = {}                      -- the recorder's memory (not saved): see OnGame
@@ -583,6 +583,9 @@ function B.Head(key, value)
   elseif key == "minLevel" then d.minLevel = D.Num(value)
   elseif key == "faction" then
     for _, name in ipairs(D.FACTIONS) do if name:lower() == value:lower() then d.faction = name end end
+  elseif key == "video" then -- a link that is not one stays as typed, so that the builder can say so
+    value = strtrim(value)
+    d.video = value ~= "" and (G.VideoUrl(value) or value) or nil
   elseif key == "title" or key == "desc" or key == "author" then d[key] = value:gsub("[\r\n]", " ")
   else return end
   Changed()
@@ -1636,6 +1639,9 @@ function B.Create()
   S.Tip(f.eTags, "Tags", "Words to find the guide by, with commas: pet, alliance, westfall")
   Label(ft, "About", 8, -63)
   f.eDesc = Edit(ft, "Desc", FW - 44 - 8, 22, 600, function(t) B.Head("desc", t) end); f.eDesc:SetPoint("TOPLEFT", 44, -58)
+  Label(ft, "Video", 8, -89)
+  f.eVideo = Edit(ft, "Video", FW - 44 - 8, 22, 300, function(t) B.Head("video", t) end); f.eVideo:SetPoint("TOPLEFT", 44, -84)
+  S.Tip(f.eVideo, "Video", "A YouTube or Facebook Reel link that shows the guide. Paste it with Ctrl+V. Players copy it from the guide list.")
   f.test = Btn(ft, "Test", "Test", 56, function() B.Test() end, "Test", "Runs the guide as it is now in the tracker, from the step being edited (else the section's first). Your own guide comes back when the test ends.")
   f.test:SetPoint("BOTTOMLEFT", 8, 8)
   f.stop = Btn(ft, "StopTest", "Stop test", 66, B.StopTest, "Stop the test"); f.stop:SetPoint("LEFT", f.test, "RIGHT", 4, 0)
@@ -1915,7 +1921,7 @@ function B.Refresh(keepScroll)
   end
 
   -- bottom
-  f.eTitle:Set(d.title); f.eDesc:Set(d.desc); f.eTags:Set(D.TagText(d)); f.eLevel:Set(d.minLevel); f.eAuthor:Set(d.author)
+  f.eTitle:Set(d.title); f.eDesc:Set(d.desc); f.eVideo:Set(d.video); f.eTags:Set(D.TagText(d)); f.eLevel:Set(d.minLevel); f.eAuthor:Set(d.author)
   f.faction:SetText(d.faction == "Alliance" and "Alliance" or d.faction == "Horde" and "Horde" or "Both")
   f.stop:SetShown(testing)
   f.test:SetText(testing and "Retest" or "Test")
@@ -1960,7 +1966,7 @@ B.HELP = { "/og build  -  open the guide builder", "new [title] | edit <guide id
   "from the game: here | target | quest <id> [accept|objective|complete|turnin] [n] | item <id> [item|loot|buy|use|equip] [count] | emote <name> | note <text> | record [on|off]",
   "the open step: action <kind> | text <text with !tags> | accept [n] (a suggestion) | more | note= | icon | btn | macro | r <value> | spot | map (pick it on the world map) | mapclick <x> <y> | mapclick right | nospot",
   "its advanced data: type <done type> | field <name> <value> | goal add <type> | goal del | goal <n> | npc|mob|object|item= id|name|act <value>",
-  "the guide: title | author | about | tags | faction | level <value>" }
+  "the guide: title | author | about | video <link> | tags | faction | level <value>" }
 
 function B.Command(raw)
   raw = strtrim(raw or "")
@@ -2024,6 +2030,7 @@ function B.Command(raw)
   elseif cmd == "delete" or cmd == "del" then B.Delete()
   elseif cmd == "title" then B.Head("title", rest)
   elseif cmd == "about" or cmd == "desc" then B.Head("desc", rest)
+  elseif cmd == "video" then B.Head("video", rest)
   elseif cmd == "tags" then B.Head("tags", rest)
   elseif cmd == "faction" then B.Head("faction", rest)
   elseif cmd == "level" then B.Head("minLevel", rest)

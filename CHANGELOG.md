@@ -2,6 +2,7 @@
 
 ## 1.2.0 (not released yet)
 
+- A guide can have a video: paste a YouTube or Facebook Reel link in the builder. The guide list shows the link to copy into your browser. Older versions of the addon still import such a guide, without the link.
 - The addon knows which version of World of Warcraft it runs in. It works in WoW Forever, as before; a guide for another version is refused with a clear message instead of leading you to the wrong places.
 
 ## 1.1.0

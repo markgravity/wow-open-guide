@@ -146,8 +146,13 @@ def deserialize(data: bytes):
     r = Reader(data)
     if r.uint(1) > 2:
         raise ValueError("unknown LibSerialize version")
-    value = r.obj()
-    return value
+    values = []
+    while r.i < len(data):  # the guide, then (since addon 1.2) a map of extras; both share the back-references
+        values.append(r.obj())
+    guide = values[0]
+    if len(values) > 1 and isinstance(guide, dict) and isinstance(values[1], dict) and "video" in values[1]:
+        guide["video"] = values[1]["video"]
+    return guide
 
 
 def _count(out: bytearray, embedded: int, base: int, n: int):
@@ -209,7 +214,11 @@ def _write(out: bytearray, v):
 def serialize(value) -> bytes:
     """No back-references are written: the reader does not need them (the addon's own codes use them and are shorter)."""
     out = bytearray([1])
-    _write(out, value)
+    if isinstance(value, dict) and "video" in value:  # after the guide, where addons before 1.2 pass over it
+        _write(out, {k: v for k, v in value.items() if k != "video"})
+        _write(out, {"video": value["video"]})
+    else:
+        _write(out, value)
     return bytes(out)
 
 

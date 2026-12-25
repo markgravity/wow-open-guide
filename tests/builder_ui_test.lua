@@ -481,6 +481,17 @@ do
   click("Delete")
   -- the guide's fields at the bottom
   typed("Author", "Mark"); typed("Desc", "About it"); check(draft().author == "Mark" and draft().desc == "About it", "author and description boxes")
+  typed("Video", "https://youtu.be/dQw4w9WgXcQ?si=x"); check(draft().video == "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "the video box cleans the link")
+  typed("Video", "https://example.com/"); check(not D.Check(draft()) and not B.Export(), "another link stops the export")
+  typed("Video", ""); check(draft().video == nil and D.Check(draft()), "no video again")
+  typed("Video", "https://www.facebook.com/reel/1234567890123456"); check(B.Save(), "saved with a video: " .. tostring(state().msg))
+  do
+    local id = draft().id
+    check(GF.Library.Get(id).video == draft().video and GF.Picker.ShowVideo(id) == draft().video, "the guide list has its link")
+    GF.Picker.Show(); GF.Picker.Refresh(); GF.Library.Get(id).video = nil; GF.Picker.Refresh()
+    check(GF.Picker.ShowVideo(id) == nil, "a guide without a video shows none")
+    GF.Library.Remove(id)
+  end
   local ok, g = D.Check(draft()); check(ok and g.v == 1 and GF.Share.Decode(GF.Share.Encode(g)), "the guide made this way is a valid v=1 guide with a share code")
   noErrors("tabs")
 end

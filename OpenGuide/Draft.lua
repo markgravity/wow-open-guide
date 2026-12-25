@@ -1,6 +1,6 @@
 -- Open Guide: the builder's draft (pure data, no frames). A draft is what the builder edits; Compile turns it into a guide
 -- of the format in Guide.lua (docs/format.md), which is what gets validated, saved, exported and test-run.
---   draft = { id, title, author, desc, faction, minLevel, tags = { .. }, icon, rows = { row, .. } }
+--   draft = { id, title, author, desc, video, faction, minLevel, tags = { .. }, icon, rows = { row, .. } }
 --   row   = { kind = "section", name = ".." }                       a section bar: names the steps below it
 --           with part = "..": a new part of the guide starts here too (its name may be empty then)
 --         | { kind = "step", text, note, icon, at, npc, mob, object, item, macro, btn, goals = { goal, .. }, auto = true }
@@ -108,7 +108,7 @@ end
 
 -- ---------------------------------------------------------------------------------------------------------------------------
 -- guide <-> draft
-local HEAD = { "id", "title", "author", "desc", "faction", "minLevel", "icon" }
+local HEAD = { "id", "title", "author", "desc", "faction", "minLevel", "icon", "video" }
 local STEP = { "text", "note", "icon", "macro", "btn" }
 
 function D.FromGuide(g)
@@ -171,6 +171,7 @@ function D.Compile(d)
   if GF.Game.key ~= "forever" and GF.Games[GF.Game.key] then g.game = GF.Game.key end -- absent = WoW Forever
   if not Blank(d.author) then g.author = d.author end
   if not Blank(d.desc) then g.desc = d.desc end
+  if not Blank(d.video) then g.video = d.video end
   if d.faction and d.faction ~= "both" then g.faction = d.faction end
   if d.minLevel then g.minLevel = d.minLevel end
   if d.icon then g.icon = d.icon end
