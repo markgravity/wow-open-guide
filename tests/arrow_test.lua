@@ -27,7 +27,7 @@ C_Map = { GetMapInfo = function(m) return { name = "Zone " .. m } end }
 local yards, bearing, map = 56, 0, 1
 local step = { text = "x", at = { map = 1, x = 1, y = 1 } }
 local S = { GOLD = { 1, .8, .5 }, CREAM = { 1, 1, .9 }, NIGHT = { .07, .2, .2 }, ART = {} }
-S.Font = function(fs) return fs end; S.SetText = function(fs, t) fs:SetText(t) end; S.Panel = function() end; S.Tip = function() end; S.Art = function() end
+S.Font = function(fs) return fs end; S.Dye = function(t, c) t:SetVertexColor(c[1], c[2], c[3], 1) end; S.SetText = function(fs, t) fs:SetText(t) end; S.Panel = function() end; S.Tip = function() end; S.Art = function() end
 OpenGuide = { Tracker = { Style = S }, DB = function() return { ui = { pinOff = true } } end, Char = function() return {} end, Print = print,
   Run = { Guide = function() return {} end, Step = function() return step, 4 end, Arrived = function() return true end, Subscribe = function() end,
     Env = { yards = function() return yards end, bearing = function() return bearing end, pos = function() return map end } } }
