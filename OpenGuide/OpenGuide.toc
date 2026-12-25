@@ -30,6 +30,7 @@ Professions.lua
 Scenes.lua
 Games\Forever\Maps.lua
 Tracker.lua
+Native.lua
 Arrow.lua
 Highlight.lua
 Picker.lua

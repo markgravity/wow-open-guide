@@ -27,6 +27,7 @@ local HOVER, BOB = 12, 1.5      -- how high it floats over its shadow, how far i
 -- seen from behind and above: the view's tilt down and its distance (less = stronger perspective)
 local TILT, VIEW = math.rad(40), 120
 local EDGE = 6.5                -- the dark outline
+local ORBIT = 38                -- the game's look: how far the pointer is from the mark
 
 local function UI() return GF.DB().ui end
 function A.On() return not UI().arrowOff end
@@ -168,6 +169,11 @@ end
 
 -- the sign under it: "Step 4", how far or where; the zone under the sign when the spot is in another one
 local function Label(text, zone, here)
+  if f.native then
+    f.pointer.far:SetText(text); f.pointer.zone:SetText(zone or "")
+    f.pointer.arrow:SetShown(not here and not f.plain)
+    return
+  end
   local n = f.sign
   n.step:SetText(("Step %d"):format(f.idx or 0))
   S.SetText(n.far, text)
@@ -184,7 +190,7 @@ local function Read(self)
   if not Number(yd) then
     -- another continent / an instance: no direction, the zone's name, the arrowhead straight and blue
     self.goal, self.plain = 0, true
-    self.draw:Show()
+    self.draw:SetShown(not self.native)
     Label(self.zone and ("in " .. self.zone) or "another zone")
     return
   end
@@ -198,7 +204,7 @@ local function Read(self)
   local a = GF.Run.Env.bearing(at)
   self.plain = not Number(a)
   self.goal = self.plain and 0 or -a -- the bearing turns counter-clockwise, the drawing clockwise
-  self.draw:Show()
+  self.draw:SetShown(not self.native)
   -- in another zone of the continent: its name under the yards
   local map = GF.Run.Env.pos()
   Label(("%d yd"):format(yd), map ~= at.map and self.zone or nil)
@@ -221,7 +227,12 @@ local function Tick(self, dt)
   end
   if not self.goal then return end
   self.angle = self.angle and Turn(self.angle, self.goal, math.min(1, dt * TURN)) or self.goal
-  if self.bend then
+  if self.native then
+    -- the pointer goes round the mark, as the game's does
+    local p = self.pointer
+    p.arrow:SetRotation(-self.angle)
+    p.arrow:ClearAllPoints(); p.arrow:SetPoint("CENTER", p.icon, "CENTER", math.sin(self.angle) * ORBIT, math.cos(self.angle) * ORBIT)
+  elseif self.bend then
     local off = math.abs((self.angle + math.pi) % (2 * math.pi) - math.pi)
     Draw(self.angle, BOB * math.sin(GetTime() * 2.5), self.plain and BLUE or WayColor(off))
   else
@@ -262,11 +273,12 @@ function A.Create()
   f.bend = d.shadow[1].SetVertexOffset ~= nil and d.CreateLine ~= nil
   if f.bend then
     d.edges, d.dots = {}, {}
+    local ink = S.NIGHT
     for i = 1, RIM do
       local l = d:CreateLine(nil, "BORDER", nil, 1)
-      l:SetThickness(EDGE); l:SetTexture(WHITE); S.Dye(l, S.NIGHT)
+      l:SetThickness(EDGE); l:SetTexture(WHITE); l:SetVertexColor(ink[1], ink[2], ink[3], 1)
       local t = d:CreateTexture(nil, "BORDER", nil, 1)
-      t:SetTexture("Interface\\AddOns\\OpenGuide\\Media\\circle"); t:SetSize(EDGE * .92, EDGE * .92); S.Dye(t, S.NIGHT)
+      t:SetTexture("Interface\\AddOns\\OpenGuide\\Media\\circle"); t:SetSize(EDGE * .92, EDGE * .92); t:SetVertexColor(ink[1], ink[2], ink[3], 1)
       d.edges[i], d.dots[i] = l, t
     end
   else
@@ -277,11 +289,21 @@ function A.Create()
   end
   local n = CreateFrame("Frame", nil, f, "BackdropTemplate")
   n:SetSize(100, 23); n:SetPoint("TOP", f, "TOP", 0, -80)
-  S.Panel(n, "over", 8)
+  S.Panel(n, "dark", 8)
   n.step = S.Font(n:CreateFontString(nil, "OVERLAY", "GameFontHighlight"), "title", 15, S.CREAM); n.step:SetPoint("LEFT", 10, 0)
   n.far = S.Font(n:CreateFontString(nil, "OVERLAY", "GameFontHighlight"), "label", 12, S.GOLD); n.far:SetPoint("RIGHT", -10, 0)
   n.zone = S.Font(n:CreateFontString(nil, "OVERLAY", "GameFontHighlight"), "label", 11, S.CREAM); n.zone:SetPoint("TOP", n, "BOTTOM", 0, -2)
   f.sign = n
+  -- in the look of the game's own navigation (/og wow): its mark, its pointer, the yards in its font
+  local p = CreateFrame("Frame", nil, f)
+  p:SetAllPoints()
+  p.icon = p:CreateTexture(nil, "BACKGROUND"); p.icon:SetSize(26, 40); p.icon:SetPoint("TOP", 0, -28)
+  S.Art(p.icon, { atlas = "Navigation-Tracked-Icon", file = "Interface\\Minimap\\ObjectIconsAtlas" })
+  p.arrow = p:CreateTexture(nil, "ARTWORK"); p.arrow:SetSize(27, 22)
+  S.Art(p.arrow, { atlas = "Navigation-Tracked-Arrow", file = "Interface\\Minimap\\MiniMap-QuestArrow" })
+  p.far = p:CreateFontString(nil, "ARTWORK", "GameFontNormal"); p.far:SetPoint("TOP", p.icon, "BOTTOM", 0, -22)
+  p.zone = p:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall"); p.zone:SetPoint("TOP", p.far, "BOTTOM", 0, -2)
+  f.pointer = p
   f:SetScript("OnUpdate", Tick)
   S.Tip(f, "Open Guide: where the step is", "Drag to move it. /og arrow hides it, /og pin turns the map pin off.")
   Place()
@@ -303,6 +325,11 @@ function A.Refresh()
     f.at, f.idx, f.zone = at, idx, ZoneName(at.map)
     f.slow = 1 -- the next tick reads the place and fills the label
     f.broken = nil
+  end
+  local native = S.Native and S.Native() or false
+  if f.native ~= native then
+    f.native, f.slow = native, 1
+    f.pointer:SetShown(native); f.sign:SetShown(not native); f.draw:SetShown(not native)
   end
   f:Show()
 end

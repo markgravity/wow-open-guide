@@ -209,7 +209,8 @@ SlashCmdList["OPENGUIDE"] = function(raw)
   cmd = (cmd or ""):lower()
   if GF.Dev and GF.Dev[cmd] then return GF.Dev[cmd](rest) end
   if cmd == "scan" then if GF.Prices then GF.Prices.Scan() end return end
-  if cmd == "dark" or cmd == "light" or cmd == "wow" then return GF.Tracker.Style.SetTheme(cmd) end
+  if cmd == "dark" or cmd == "light" then return GF.Tracker.Style.SetTheme(cmd) end
+  if cmd == "wow" then return GF.Tracker.Style.SetNative(not GF.Tracker.Style.Native()) end
   if cmd == "compact" then return GF.Tracker.Style.SetCompact(not GF.Tracker.Style.Compact()) end
   if cmd == "import" then return GF.Picker.ImportBox() end
   if cmd == "build" or cmd == "builder" then return GF.Builder.Command(rest) end

@@ -18,6 +18,7 @@ local function Obj()
     if k == "SetScript" then return function(s, e, fn) s[e] = fn end end
     if k == "Show" then return function(s) s.shown = true end end
     if k == "Hide" then return function(s) s.shown = false end end
+    if k == "SetShown" then return function(s, v) s.shown = v and true or false end end
     return function() end
   end })
 end
@@ -27,7 +28,7 @@ C_Map = { GetMapInfo = function(m) return { name = "Zone " .. m } end }
 local yards, bearing, map = 56, 0, 1
 local step = { text = "x", at = { map = 1, x = 1, y = 1 } }
 local S = { GOLD = { 1, .8, .5 }, CREAM = { 1, 1, .9 }, NIGHT = { .07, .2, .2 }, ART = {} }
-S.Font = function(fs) return fs end; S.Dye = function(t, c) t:SetVertexColor(c[1], c[2], c[3], 1) end; S.SetText = function(fs, t) fs:SetText(t) end; S.Panel = function() end; S.Tip = function() end; S.Art = function() end
+S.Font = function(fs) return fs end; S.SetText = function(fs, t) fs:SetText(t) end; S.Panel = function() end; S.Tip = function() end; S.Art = function() end
 OpenGuide = { Tracker = { Style = S }, DB = function() return { ui = { pinOff = true } } end, Char = function() return {} end, Print = print,
   Run = { Guide = function() return {} end, Step = function() return step, 4 end, Arrived = function() return true end, Subscribe = function() end,
     Env = { yards = function() return yards end, bearing = function() return bearing end, pos = function() return map end } } }
@@ -55,5 +56,10 @@ f = At(math.pi); check(f.draw.right[1].color[1] > .9 and f.draw.right[1].color[2
 f = At(0, 56, 2); check(f.sign.zone.text == "Zone 1", "another zone of the continent is named")
 f = At(0, 9); check(f.sign.far.text == "9 yd" and f.draw.shown, "inside a wide spot it still points")
 f = At(0, 3); check(f.sign.far.text == "here" and f.draw.shown == false, "on the spot")
+S.Native = function() return true end; f = At(math.pi / 2, 1187)
+check(f.pointer.shown and f.sign.shown == false and f.draw.shown == false and f.pointer.far.text == "1187 yd", "the game's look: its pointer in place of ours")
+check(f.pointer.arrow.at[1] < -30 and math.abs(f.pointer.arrow.at[2]) < .01, "... on the side of the spot")
+f = At(0, 3); check(f.pointer.arrow.shown == false and f.pointer.far.text == "here", "... on the spot")
+S.Native = function() return false end; f = At(0); check(f.sign.shown and f.draw.shown and f.pointer.shown == false, "and back to ours")
 OpenGuide.Run.Env.yards = function() end; f = At(0); check(f.sign.far.text == "in Zone 1" and f.draw.shown and not f.broken, "another continent")
 print(("%d checks, %d failed"):format(n, fails)); os.exit(fails == 0 and 0 or 1)

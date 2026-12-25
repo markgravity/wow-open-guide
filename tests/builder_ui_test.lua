@@ -4,6 +4,7 @@
 OpenGuideDB = nil
 local now = 100
 GetTime = function() return now end
+InCombatLockdown = function() return false end
 UnitName = function(unit) if unit == "player" then return "Tester" end; local u = _G.UNITS[unit]; return u and u.name end
 GetRealmName = function() return "Test" end
 UNITS = {}
@@ -111,7 +112,7 @@ local popup
 StaticPopup_Show = function(which) popup = StaticPopupDialogs[which] end
 
 for _, file in ipairs({ "Libs/LibStub.lua", "Libs/LibDeflate.lua", "Libs/LibSerialize.lua", "Game.lua", "Core.lua", "Guide.lua", "Library.lua", "Share.lua", "Draft.lua", "Tags.lua", "Runner.lua",
-  "Scenes.lua", "Games/Forever/Maps.lua", "Tracker.lua", "Picker.lua", "MapPick.lua", "Builder.lua", "Games/Forever/Guides/Chicken.lua" }) do dofile("OpenGuide/" .. file) end
+  "Scenes.lua", "Games/Forever/Maps.lua", "Tracker.lua", "Native.lua", "Picker.lua", "MapPick.lua", "Builder.lua", "Games/Forever/Guides/Chicken.lua" }) do dofile("OpenGuide/" .. file) end
 local GF = OpenGuide
 GF.Arrow = { On = function() return false end }; GF.Highlight = { On = function() return false end }
 local B, D, G = GF.Builder, GF.Draft, GF.Guide
@@ -508,7 +509,6 @@ do
   local L, D = S.THEMES.light, S.THEMES.dark
   for k in pairs(L) do check(D[k] ~= nil, "dark has " .. k) end
   for k in pairs(D) do check(L[k] ~= nil, "light has " .. k) end
-  for k in pairs(L) do check(S.THEMES.wow[k] ~= nil, "wow has " .. k) end
   local function lum(c)
     local function f(v) return v <= .03928 and v / 12.92 or ((v + .055) / 1.055) ^ 2.4 end
     return .2126 * f(c[1]) + .7152 * f(c[2]) + .0722 * f(c[3])
@@ -522,18 +522,35 @@ do
       end
     end
     check(contrast(t.INK, t.field.bg) >= 7 and contrast(t.INK, t.STONE) >= 7, name .. ": typing and step numbers")
-    check(contrast(t.CREAM, t.button.bg) >= 4.5 and contrast(t.CREAM, t.bar.bg) >= 4.5, name .. ": buttons and the open tab")
+    check(contrast(S.CREAM, t.button.bg) >= 4.5 and contrast(S.CREAM, t.bar.bg) >= 4.5, name .. ": buttons and the open tab")
   end
   local ink = S.INK
   SlashCmdList["OPENGUIDE"]("dark")
   check(OpenGuideDB.ui.theme == "dark" and not S.light and S.INK == ink and S.INK[1] == D.INK[1], "/og dark changes the colours in place and is kept")
-  S.ToggleTheme()
-  check(OpenGuideDB.ui.theme == "wow" and S.wow and not S.light, "the button goes on to the game's look")
+  -- the game's look: another tracker in the same place; the windows stay as they are
+  local slash = SlashCmdList["OPENGUIDE"]
   GF.Picker.Show(); GF.Builder.Show(); GF.Run.Start("westfall-chicken-pet"); GF.Tracker.Refresh()
-  SlashCmdList["OPENGUIDE"]("compact"); check(S.Compact() and OpenGuideDB.ui.compact and OpenGuideTracker:GetWidth() == 290, "compact: a narrow tracker, kept")
+  check(OpenGuideTracker:IsShown() and OpenGuideNative == nil, "one tracker at a time")
+  local band = S.COLORS.card.bg[1]
+  slash("wow")
+  check(OpenGuideDB.ui.native and OpenGuideNative:IsShown() and not OpenGuideTracker:IsShown(), "/og wow: the tracker in the game's look")
+  check(OpenGuideDB.ui.theme == "dark" and S.COLORS.card.bg[1] == band, "... the windows keep theirs")
+  check(OpenGuideNative.title:GetText() == "Westfall Chicken pet" and OpenGuideNative.prog.label:GetText() == "0 / 7 steps", "... guide and progress")
+  local r = OpenGuideNativeRow1
+  check(r.text:GetText():find("Special Chicken Feed", 1, true) and not r.text:GetText():find("|c", 1, true) and r.text:GetText():find("|Hog:", 1, true), "a step: links, no colours of ours")
+  check(r.lines[1].text:GetText():find("^0/1 ") and r.lines[1].dash:IsShown(), "an objective as the game writes it: " .. tostring(r.lines[1].text:GetText()))
+  check(r.lines[2].text:GetText():find("Westfall 55.9, 31.1", 1, true) and r.go:IsShown(), "the place, the Next button")
+  local at = GF.Run.Index(); r.go:Click(); check(GF.Run.Index() == at + 1, "Next goes on")
+  r._scripts.OnClick(r, "RightButton"); check(OpenGuideRowMenuNative:IsShown(), "the menu of a step")
+  GF.Run.Goto(at)
+  OpenGuideNativeMin:Click(); check(OpenGuideDB.ui.trackerMin and not (OpenGuideNativeRow2 and OpenGuideNativeRow2:IsShown()), "only the current step"); OpenGuideNativeMin:Click()
+  OpenGuideNativeSection:Click(); check(OpenGuideSectionMenu:IsShown(), "the list of sections")
+  OpenGuideNativeSectionNext:Click(); GF.Run.Goto(at)
+  slash("compact"); check(S.Compact() and OpenGuideNative:IsShown(), "compact in the game's look")
+  OpenGuidePickerNative:Click(); check(OpenGuideTracker:IsShown() and not OpenGuideNative:IsShown() and OpenGuideDB.ui.native == nil and OpenGuideTracker:GetWidth() == 290, "back to ours, still compact")
   check(not OpenGuideTrackerArrowToggle:IsShown() and OpenGuideTrackerMin:IsShown(), "... with fewer buttons")
-  S.ToggleTheme(); GF.Picker.Refresh()
-  SlashCmdList["OPENGUIDE"]("compact"); check(not S.Compact() and OpenGuideDB.ui.compact == nil and OpenGuideTracker:GetWidth() == 372, "and back")
+  OpenGuidePickerCompact:Click(); check(not S.Compact() and OpenGuideDB.ui.compact == nil and OpenGuideTracker:GetWidth() == 372, "and back")
+  S.ToggleTheme()
   GF.Run.Stop()
   check(OpenGuideDB.ui.theme == nil and S.light and S.INK[1] == L.INK[1] and S.Hex.LEAF == "|cff175824", "the button goes back to light")
   noErrors("themes")

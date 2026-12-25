@@ -237,7 +237,7 @@ local function NewMark()
   local S = GF.Tracker.Style
   local m = CreateFrame("Frame", nil, nil, "BackdropTemplate")
   m:SetSize(120, 34)
-  S.Panel(m, "over", 10)
+  S.Panel(m, "dark", 10)
   m:SetBackdropColor(.03, .035, .05, .88)
   m.glow = m:CreateTexture(nil, "BORDER")
   m.glow:SetSize(52, 52)
