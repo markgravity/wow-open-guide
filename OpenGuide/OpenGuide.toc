@@ -3,7 +3,7 @@
 ## IconTexture: Interface\AddOns\OpenGuide\Media\logo
 ## Notes: Step-by-step guides (quests, pets, professions) with a tracker, a world arrow and share codes. For WoW Forever.
 ## Author: markg
-## Version: 1.1.0
+## Version: 1.2.0
 ## X-Website: https://wowopenguide.com
 ## X-License: MIT
 ## X-Curse-Project-ID: 1897384

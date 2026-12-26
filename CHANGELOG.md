@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.0 (not released yet)
+## 1.2.0
 
 - A guide can have a video: paste a YouTube or Facebook Reel link in the builder. The guide list shows the link to copy into your browser. Older versions of the addon still import such a guide, without the link.
 - The tracker and the arrow can look like the game's own quest tracker and navigation: `/og wow`, or the arrow button at the top of the guide list. The look with the zone posters stays the default.
