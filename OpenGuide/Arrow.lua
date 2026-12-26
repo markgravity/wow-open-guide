@@ -1,7 +1,8 @@
 -- Open Guide: the world arrow. A small movable frame near the top of the screen with an arrowhead that lies flat in
 -- the world and is seen from low behind, in perspective: it turns as the player does and points at the current step's spot (`at`).
 -- The arrow of the logo, coloured by how far off that way the player is headed (green on it, gold, orange, red turned away; blue when
--- there is no direction to tell), a sign "Step N  17 yd" under it; on the spot the arrow goes and the sign says "here"; the zone's name when
+-- there is no direction to tell), a sign "Step N  17 yd  0:03" under it (the time while the player comes closer) and what to do there
+-- ("Turn in A Threat Within"); on the spot a ring takes the arrow's place and the sign says "Arrived"; the zone's name when
 -- the spot is on another continent; hidden when the step has no spot. Also drops the client's own map pin (user waypoint) on
 -- the spot when the player has none of his own. Only reads the player's position and facing: no protected calls.
 -- The perspective drawing (plain textures whose corners are moved with SetVertexOffset, lines for the edges, the projection,
@@ -167,11 +168,54 @@ local function ZoneName(map)
   return ok and info and info.name or nil
 end
 
--- the sign under it: "Step 4", how far or where; the zone under the sign when the spot is in another one
+-- what to do at the spot, in one line: the first objective that is still open, as the markers say it, else the step's own text
+local function Cut(text, max)
+  if #text <= max then return text end
+  local cut = text:sub(1, max):gsub("%s+%S*$", "")
+  while cut:byte(-1) and cut:byte(-1) >= 128 do cut = cut:sub(1, -2) end -- not in the middle of a letter
+  return cut .. "..."
+end
+function A.Job(s, idx)
+  local H, G = GF.Highlight, GF.Guide
+  for _, g in ipairs(GF.Run.Goals(s, idx)) do
+    local d = g.goal
+    if not g.done and d.type ~= "arrive" and d.type ~= "manual" and d.type ~= "area" then
+      local text = d.act or d.npc and s.npc and s.npc.id == d.npc and s.npc.act or d.npc and s.mob and s.mob.id == d.npc and s.mob.act
+      if not text then
+        text = H and H.Phrase(s, d, s.mob ~= nil and s.npc == nil, H.Names)
+        local who = d.npc and (s.mob and s.mob.id == d.npc and s.mob.name or s.npc and s.npc.id == d.npc and s.npc.name)
+        if text and who and (d.type == "kill" or d.type == "talk" or d.type == "objective") then text = (d.type == "talk" and "Talk to " or "Kill ") .. who end
+      end
+      if text then
+        if (d.type == "kill" or d.type == "loot" or d.type == "buy" or d.type == "item" or d.type == "objective") and (g.need or 1) > 1 then text = ("%s %d/%d"):format(text, g.have, g.need) end
+        return Cut(G.Plain(text), 44)
+      end
+    end
+  end
+  return Cut(G.Plain(s.text), 44)
+end
+
+-- pure: the seconds left at the speed the player comes closer (yards read one after the other; `t` keeps the speed). nil while he does not
+function A.Eta(t, yd, now)
+  local dt = t.at and now - t.at
+  if dt and dt > 0 then
+    local v = (t.yd - yd) / dt
+    if dt > 2 or math.abs(v) > 200 then t.v = nil -- a teleport, a loading screen
+    else t.v = t.v and t.v + (v - t.v) * math.min(1, dt * 2) or v end
+  end
+  t.at, t.yd = now, yd
+  if t.v and t.v > 2 and yd / t.v < 3600 then return yd / t.v end
+end
+function A.Clock(sec) return ("%d:%02d"):format(math.floor(sec / 60), math.floor(sec % 60)) end
+
+-- the sign under it: "Step 4", how far or where; what to do there; the zone when the spot is in another one
 local function Label(text, zone, here)
+  f.there = here or nil
+  f.goalRing:SetShown(here and true or false)
   if f.native then
-    f.pointer.far:SetText(text); f.pointer.zone:SetText(zone or "")
-    f.pointer.arrow:SetShown(not here and not f.plain)
+    local p = f.pointer
+    p.far:SetText(text); p.zone:SetText(zone or ""); p.what:SetText(f.job or "")
+    p.icon:SetShown(not here); p.arrow:SetShown(not here and not f.plain)
     return
   end
   local n = f.sign
@@ -180,6 +224,7 @@ local function Label(text, zone, here)
   local c = here and WAY_COLORS[1] or S.GOLD
   n.far:SetTextColor(c[1], c[2], c[3])
   n:SetWidth(n.step:GetStringWidth() + n.far:GetStringWidth() + 30)
+  S.SetText(n.what, f.job or "")
   S.SetText(n.zone, zone or "")
 end
 
@@ -189,7 +234,7 @@ local function Read(self)
   local yd = GF.Run.Env.yards(at)
   if not Number(yd) then
     -- another continent / an instance: no direction, the zone's name, the arrowhead straight and blue
-    self.goal, self.plain = 0, true
+    self.goal, self.plain, self.eta = 0, true, {}
     self.draw:SetShown(not self.native)
     Label(self.zone and ("in " .. self.zone) or "another zone")
     return
@@ -198,7 +243,8 @@ local function Read(self)
     -- there: nothing more to point at
     self.goal, self.angle = nil, nil
     self.draw:Hide()
-    Label("here", nil, true)
+    self.eta = {}
+    Label("Arrived", nil, true)
     return
   end
   local a = GF.Run.Env.bearing(at)
@@ -207,7 +253,8 @@ local function Read(self)
   self.draw:SetShown(not self.native)
   -- in another zone of the continent: its name under the yards
   local map = GF.Run.Env.pos()
-  Label(("%d yd"):format(yd), map ~= at.map and self.zone or nil)
+  local left = A.Eta(self.eta, yd, GetTime())
+  Label(("%d yd"):format(yd) .. (left and "   " .. A.Clock(left) or ""), map ~= at.map and self.zone or nil)
 end
 
 local function Tick(self, dt)
@@ -224,6 +271,10 @@ local function Tick(self, dt)
         GF.Print("the world arrow stopped after an error: " .. tostring(err))
       end
     end
+  end
+  if self.there then -- the ring breathes
+    local size = 46 + 4 * math.sin(GetTime() * 3)
+    self.goalRing:SetSize(size, size)
   end
   if not self.goal then return end
   self.angle = self.angle and Turn(self.angle, self.goal, math.min(1, dt * TURN)) or self.goal
@@ -292,7 +343,8 @@ function A.Create()
   S.Panel(n, "dark", 8)
   n.step = S.Font(n:CreateFontString(nil, "OVERLAY", "GameFontHighlight"), "title", 15, S.CREAM); n.step:SetPoint("LEFT", 10, 0)
   n.far = S.Font(n:CreateFontString(nil, "OVERLAY", "GameFontHighlight"), "label", 12, S.GOLD); n.far:SetPoint("RIGHT", -10, 0)
-  n.zone = S.Font(n:CreateFontString(nil, "OVERLAY", "GameFontHighlight"), "label", 11, S.CREAM); n.zone:SetPoint("TOP", n, "BOTTOM", 0, -2)
+  n.what = S.Font(n:CreateFontString(nil, "OVERLAY", "GameFontHighlight"), "label", 13, S.CREAM); n.what:SetPoint("TOP", n, "BOTTOM", 0, -3)
+  n.zone = S.Font(n:CreateFontString(nil, "OVERLAY", "GameFontHighlight"), "label", 11, S.GOLD); n.zone:SetPoint("TOP", n.what, "BOTTOM", 0, -2)
   f.sign = n
   -- in the look of the game's own navigation (/og wow): its mark, its pointer, the yards in its font
   local p = CreateFrame("Frame", nil, f)
@@ -302,8 +354,14 @@ function A.Create()
   p.arrow = p:CreateTexture(nil, "ARTWORK"); p.arrow:SetSize(27, 22)
   S.Art(p.arrow, { atlas = "Navigation-Tracked-Arrow", file = "Interface\\Minimap\\MiniMap-QuestArrow" })
   p.far = p:CreateFontString(nil, "ARTWORK", "GameFontNormal"); p.far:SetPoint("TOP", p.icon, "BOTTOM", 0, -22)
-  p.zone = p:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall"); p.zone:SetPoint("TOP", p.far, "BOTTOM", 0, -2)
+  p.zone = p:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall"); p.what = p:CreateFontString(nil, "ARTWORK", "GameFontHighlight"); p.what:SetPoint("TOP", p.far, "BOTTOM", 0, -2)
+  p.zone:SetPoint("TOP", p.what, "BOTTOM", 0, -2)
   f.pointer = p
+  -- on the spot, in both looks: a green ring
+  f.goalRing = f:CreateTexture(nil, "ARTWORK"); f.goalRing:SetSize(46, 46); f.goalRing:SetPoint("CENTER", f, "TOP", 0, -44)
+  f.goalRing:SetTexture("Interface\\AddOns\\OpenGuide\\Media\\goal"); f.goalRing:SetVertexColor(WAY_COLORS[1][1], WAY_COLORS[1][2], WAY_COLORS[1][3])
+  f.goalRing:Hide()
+  f.eta = {}
   f:SetScript("OnUpdate", Tick)
   S.Tip(f, "Open Guide: where the step is", "Drag to move it. /og arrow hides it, /og pin turns the map pin off.")
   Place()
@@ -323,9 +381,11 @@ function A.Refresh()
   A.Create()
   if f.at ~= at or f.idx ~= idx then
     f.at, f.idx, f.zone = at, idx, ZoneName(at.map)
+    f.eta = {}
     f.slow = 1 -- the next tick reads the place and fills the label
     f.broken = nil
   end
+  f.job = A.Job(s, idx)
   local native = S.Native and S.Native() or false
   if f.native ~= native then
     f.native, f.slow = native, 1
