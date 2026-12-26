@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.3.0
+
+- Each guide keeps its own place: switch to another guide and come back to the same step.
+- Automatic quests, off by default: accepts and turns in the quests of your step. It never picks a reward for you; hold Shift to leave a quest window alone.
+- Target button: targets the NPC of the step and marks it.
+- The tracker asks to skip ahead when you are already further on, and to go back when you drop a quest of an earlier step.
+- The arrow says what to do at the spot and how long the way still takes, and shows a ring when you arrive.
+- The parts menu shows distances and puts the nearest part on top.
+- Key bindings: "Open Guide" in the game's Keybindings.
+- A button on the minimap. `/og minimap` hides it or brings it back.
+- The guide list can be resized, sorts guides into categories and has a page for each guide.
+- World of Warcraft look: the tracker stands beside the game's quest tracker instead of over it.
+
 ## 1.2.0
 
 - A guide can have a video: paste a YouTube or Facebook Reel link in the builder. The guide list shows the link to copy into your browser. Older versions of the addon still import such a guide, without the link.
