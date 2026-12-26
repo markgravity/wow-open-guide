@@ -195,6 +195,18 @@ ev:SetScript("OnEvent", function(_, event, arg, arg2, spell)
   Refresh()
 end)
 
+-- key bindings (Bindings.xml): Options > Keybindings > Open Guide. No key is set by the addon
+BINDING_NAME_OPENGUIDE_NEXT = "Next step"
+BINDING_NAME_OPENGUIDE_PREV = "Previous step"
+BINDING_NAME_OPENGUIDE_LIST = "Open or close the guide list"
+BINDING_NAME_OPENGUIDE_ARROW = "Show or hide the world arrow"
+GF.Keys = {
+  Next = function() if GF.Run.Guide() then GF.Run.Next() end end,
+  Prev = function() if GF.Run.Guide() then GF.Run.Prev() end end,
+  List = function() GF.Picker.Toggle() end,
+  Arrow = function() GF.Arrow.Toggle() end,
+}
+
 SLASH_OPENGUIDE1 = "/og"
 SLASH_OPENGUIDE2 = "/openguide"
 if not GF.Game.ready then
@@ -216,6 +228,8 @@ SlashCmdList["OPENGUIDE"] = function(raw)
   if cmd == "build" or cmd == "builder" then return GF.Builder.Command(rest) end
   if cmd == "stop" then return GF.Run.Stop() end
   if cmd == "arrow" then if rest == "reset" then return GF.Arrow.Reset() end return GF.Arrow.Toggle() end
+  if cmd == "auto" then return GF.Auto.Toggle() end
+  if cmd == "minimap" then return GF.Minimap.Toggle() end
   if cmd == "pin" then return GF.Arrow.TogglePin() end
   if cmd == "highlight" then return GF.Highlight.Command(rest) end
   GF.Picker.Toggle()

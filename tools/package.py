@@ -18,6 +18,8 @@ def main():
     for folder in FOLDERS:
         toc = (ROOT / folder / f"{folder}.toc").read_text(encoding="utf-8")
         listed = [line.strip().replace("\\", "/") for line in toc.splitlines() if line.strip() and not line.startswith("#")]
+        if (ROOT / folder / "Bindings.xml").is_file():
+            listed.append("Bindings.xml")  # the client reads it by its name, it is in no TOC
         if "Dev.lua" in " ".join(listed):
             sys.exit("Dev.lua is in the TOC: developer aids do not ship")
         listed += sorted(p.relative_to(ROOT / folder).as_posix() for p in (ROOT / folder).rglob("*")

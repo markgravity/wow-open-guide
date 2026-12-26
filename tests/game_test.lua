@@ -4,7 +4,7 @@ local fails, n = 0, 0
 local function check(cond, msg) n = n + 1; if not cond then fails = fails + 1; print("FAIL: " .. msg) end end
 local noop = function() end
 local text = io.open("OpenGuide/OpenGuide.toc"):read("*a")
-local UI = { ["Tracker.lua"] = 1, ["Arrow.lua"] = 1, ["Native.lua"] = 1, ["Highlight.lua"] = 1, ["Picker.lua"] = 1, ["MapPick.lua"] = 1, ["Builder.lua"] = 1 } -- windows: builder_ui_test
+local UI = { ["Tracker.lua"] = 1, ["Arrow.lua"] = 1, ["Native.lua"] = 1, ["Highlight.lua"] = 1, ["Picker.lua"] = 1, ["Minimap.lua"] = 1, ["MapPick.lua"] = 1, ["Builder.lua"] = 1 } -- windows: builder_ui_test
 local printed
 local function Client(interface)
   OpenGuide, OpenGuideDB, printed = nil, nil, {}

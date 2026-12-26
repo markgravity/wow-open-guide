@@ -124,6 +124,7 @@ end
 -- A step's `macro` runs from a secure button the player clicks: only these slash commands, only plain words, never a script.
 G.MACRO_CMDS = { target = true, targetexact = true, cheer = true, chicken = true, wave = true, hello = true, bow = true, salute = true,
   thank = true, point = true, dance = true, cry = true, laugh = true, kneel = true, sit = true, stand = true }
+G.PLAIN = "^[%w '%-,.]*$" -- what may stand behind a command: nothing that starts another one, a condition or a new line
 function G.ValidMacro(text)
   if type(text) ~= "string" or text == "" or #text > 200 then return false end
   local n = 0
@@ -131,9 +132,19 @@ function G.ValidMacro(text)
     n = n + 1
     local cmd, rest = line:match("^/(%a+)%s*(.*)$")
     if n > 4 or not cmd or not G.MACRO_CMDS[cmd:lower()] then return false end
-    if not rest:match("^[%w '%-,.]*$") then return false end
+    if not rest:match(G.PLAIN) then return false end
   end
   return n >= 1
+end
+
+-- the macro of the addon's own Target button. The name comes out of a guide, so it has to pass the same check as a macro of a guide:
+-- nil when it does not. mark = the client's own command for a target marker ("/tm").
+-- /cleartarget first: with nobody of that name around, the mark would land on whoever was targeted before
+function G.TargetMacro(name, mark)
+  if type(name) ~= "string" or #name > 60 or not name:match("%w") or not name:match(G.PLAIN) then return nil end
+  local macro = "/cleartarget\n/targetexact " .. name
+  if type(mark) == "string" and mark:match("^/[^%s|;%[%]]+$") then macro = macro .. "\n" .. mark .. " !8" end
+  return macro
 end
 
 -- `video`: one link to a video of the guide, on YouTube or Facebook. The game cannot open it: the guide list shows it to copy. Only

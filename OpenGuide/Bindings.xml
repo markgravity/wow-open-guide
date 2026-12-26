@@ -1,0 +1,14 @@
+<Bindings>
+	<Binding name="OPENGUIDE_NEXT" category="Open Guide">
+		OpenGuide.Keys.Next()
+	</Binding>
+	<Binding name="OPENGUIDE_PREV" category="Open Guide">
+		OpenGuide.Keys.Prev()
+	</Binding>
+	<Binding name="OPENGUIDE_LIST" category="Open Guide">
+		OpenGuide.Keys.List()
+	</Binding>
+	<Binding name="OPENGUIDE_ARROW" category="Open Guide">
+		OpenGuide.Keys.Arrow()
+	</Binding>
+</Bindings>

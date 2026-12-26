@@ -105,7 +105,7 @@ function N.Create(on)
   h:EnableMouse(true); h:RegisterForDrag("LeftButton")
   h:SetScript("OnDragStart", function() on.drag(f) end); h:SetScript("OnDragStop", function() on.drop(f) end)
   f.title = Head(h); f.title:SetPoint("LEFT", 7, 0)
-  f.close = HeadButton(h, "OpenGuideNativeClose", "RedButton-Exit", "Interface\\Buttons\\UI-Panel-MinimizeButton-Up", "Stop this guide", "Your place in it is forgotten.")
+  f.close = HeadButton(h, "OpenGuideNativeClose", "RedButton-Exit", "Interface\\Buttons\\UI-Panel-MinimizeButton-Up", "Stop this guide", "Your place in it is kept.")
   f.close:SetPoint("RIGHT", -1, 0); f.close:SetScript("OnClick", on.stop)
   f.min = HeadButton(h, "OpenGuideNativeMin", "ui-questtrackerbutton-collapse-all", "Interface\\Buttons\\UI-Panel-CollapseButton-Up",
     function() return GF.DB().ui.trackerMin and "Show all steps" or "Show only the current step" end)
@@ -216,7 +216,7 @@ function N.Fill(r, idx, s, current, done, states, go)
   end
   for i = k + 1, #r.lines do r.lines[i].dash:Hide(); r.lines[i].text:Hide() end
   r.go:SetShown(go)
-  local need = (go and 68 or 0) + (current and s.macro and 102 or 0)
+  local need = (go and 68 or 0) + (go and T.Macro(s, idx) and 102 or 0)
   if need > 0 then h = h + (last + need <= WIDE and k > 0 and 2 or 22) end
   r:SetHeight(math.max(20, h - 4))
 end

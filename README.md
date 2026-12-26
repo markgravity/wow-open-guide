@@ -23,7 +23,12 @@ More guides, free to copy: **[wowopenguide.com](https://wowopenguide.com)**.
   handed in, a kill, an item, a vendor buy, an emote, a place reached, a recipe learned, a skill level... Hover a quest,
   NPC or item name for its tooltip.
 - **Arrow**: lies flat in the world and turns with you. Green when you head the right way, yellow, orange, red the more
-  you turn away.
+  you turn away. Under it: how far, how long at your speed, and what to do there.
+- **Your place is kept** in every guide you started. A guide whose quests you have already done offers to skip ahead, and one
+  whose quest you gave up offers to go back.
+- **Guide list**: sorted by kind, with a page for each guide. Drag its corner to change its size. A button on the minimap opens it.
+- **Target button** on steps about an NPC or a mob: targets and marks it.
+- **Automatic quests** (off by default): takes and hands in the quests of the current step when you talk to their NPC.
 - **Markers**: a small card over the nameplate of the NPC or mob the step is about ("Turn in A Threat Within",
   "Kill 3/10").
 - **Professions**: one guide for each of the twelve professions, for your side, from your current skill on, with the cheapest
@@ -48,12 +53,16 @@ More guides, free to copy: **[wowopenguide.com](https://wowopenguide.com)**.
 | `/og build` | The guide builder (`/og build help` lists its commands) |
 | `/og stop` | Stop the guide |
 | `/og arrow`, `/og arrow reset` | Hide or show the arrow, put it back in its place |
+| `/og auto` | Take and hand in the quests of the current step for you, on or off. Hold Shift to do it yourself |
+| `/og minimap` | The button on the minimap on or off |
 | `/og pin` | The map pin on or off |
 | `/og highlight`, `/og highlight plates` | The markers on or off, the nameplates they need |
 | `/og scan` | Read the auction house prices (with the auction house open, then `/reload`) |
 | `/og light`, `/og dark` | The look |
 | `/og wow` | The tracker and the arrow like the game's own, on or off |
 | `/og compact` | A small tracker, on or off |
+
+Keys for the next and the previous step, the guide list and the arrow: Options > Keybindings > Open Guide.
 
 ## Install
 

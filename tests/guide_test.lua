@@ -8,7 +8,7 @@ local frame = setmetatable({}, { __index = function() return noop end })
 CreateFrame = function() return frame end
 strsplit = function(sep, s) local t = {}; for p in (s .. sep):gmatch("(.-)" .. sep) do t[#t + 1] = p end; return unpack(t) end
 strmatch = string.match; SlashCmdList = {}
-for _, f in ipairs({ "Libs/LibStub.lua", "Libs/LibDeflate.lua", "Libs/LibSerialize.lua", "Game.lua", "Core.lua", "Guide.lua", "Library.lua", "Share.lua", "Runner.lua", "Highlight.lua" }) do dofileAddon(f) end
+for _, f in ipairs({ "Libs/LibStub.lua", "Libs/LibDeflate.lua", "Libs/LibSerialize.lua", "Game.lua", "Core.lua", "Guide.lua", "Library.lua", "Share.lua", "Runner.lua", "Highlight.lua", "Auto.lua" }) do dofileAddon(f) end
 local GF = OpenGuide
 
 local fails, n = 0, 0
@@ -542,7 +542,7 @@ do
   E.objective = function(q, idx) local o = w.obj[q]; if not o then return end; if idx then o = { o[idx] } end
     local h, nn, fin = 0, 0, true; for _, v in ipairs(o) do h, nn, fin = h + v[1], nn + v[2], fin and v[1] >= v[2] end; if nn == 0 then return end; return h, nn, fin end
   game.logged, game.done, game.complete, game.items = {}, {}, {}, {}
-  local function start(done, extra) GF.Library.Import(one(done, extra)); R.Stop(); R.Start("auto"); return R.Guide().steps[1] end
+  local function start(done, extra) GF.Library.Import(one(done, extra)); R.Stop(); R.Forget("auto"); R.Start("auto"); return R.Guide().steps[1] end
   local function at(i) return R.Index() == i end
   local function chk() return R.Check(R.Guide().steps[1], 1) end
 
@@ -578,7 +578,7 @@ do
   w.shop = false
   -- the baseline moves with the step: a loot step reached later starts from the bags of that moment
   GF.Library.Import({ v = 1, id = "auto", title = "A", steps = { { text = "a", done = { type = "manual" } }, { text = "b", done = { type = "loot", id = 7 } }, { text = "c" } } })
-  R.Stop(); R.Start("auto"); game.items[7] = 3; R.OnBags(); R.Next()
+  R.Stop(); R.Forget("auto"); R.Start("auto"); game.items[7] = 3; R.OnBags(); R.Next()
   check(at(2) and GF.Char().run.base and GF.Char().run.base.step == 2 and GF.Char().run.base.n[1] == 3, "baseline taken when the step becomes current")
   game.items[7] = 4; R.OnBags(); R.Evaluate(); check(at(3), "one more after that: done")
   R.RestartFrom(2); check(at(2) and R.Progress(2) == 0 and GF.Char().run.base.n[1] == 4, "restart: counter forgotten, new baseline")
@@ -586,7 +586,7 @@ do
   -- loot goals count apart
   GF.Library.Import({ v = 1, id = "auto", title = "A", steps = { { text = "a", goals = { { type = "loot", id = 7, count = 2 }, { type = "buy", id = 8 }, { type = "cast", spell = 5, count = 2 } } }, { text = "c" } } })
   game.items[7] = 5; game.items[8] = 0
-  R.Stop(); R.Start("auto")
+  R.Stop(); R.Forget("auto"); R.Start("auto")
   R.OnBags(); game.items[7] = 6; R.OnBags(); R.OnCast(5); R.OnCast(6)
   local gs = R.Goals(R.Guide().steps[1], 1)
   check(gs[1].have == 1 and gs[1].need == 2 and gs[2].have == 0 and gs[3].have == 1 and GF.Char().run.gprog[1][1] == 1, "goals: loot, buy and cast counted apart")
@@ -619,7 +619,7 @@ do
   start({ type = "area", zone = 999 }); check(at(1), "area: an id the client does not know never matches")
   -- a goal that was true once keeps its tick when the player walks on
   GF.Library.Import({ v = 1, id = "auto", title = "A", steps = { { text = "a", goals = { { type = "area", zone = 108 }, { type = "target", npc = 620 } } }, { text = "c" } } })
-  R.Stop(); R.Start("auto"); check(at(1) and R.Goals(R.Guide().steps[1], 1)[1].done, "area goal done")
+  R.Stop(); R.Forget("auto"); R.Start("auto"); check(at(1) and R.Goals(R.Guide().steps[1], 1)[1].done, "area goal done")
   w.zones = {}; R.Evaluate(); check(R.Goals(R.Guide().steps[1], 1)[1].done and GF.Char().run.gseen[1][1], "... and stays done after leaving")
   w.target = 620; R.Evaluate(); check(at(2), "second goal: step done"); w.target = nil
   -- a restarted step whose state still holds waits until it was seen false (friendly, area, ...)
@@ -680,7 +680,7 @@ do
   -- a quest's kills as objectives with their mob: the card on the mob reads "Kill 3/10" from the quest log
   local s3 = { text = "Kill {n:Kobold Vermin} and {n:Kobold Worker}", goals = { { type = "objective", quest = 7, index = 1, npc = 6, name = "Kobold Vermin" }, { type = "objective", quest = 15, index = 1, npc = 257 } } }
   w.obj[7] = { { 3, 10 } }; w.obj[15] = { { 10, 10 } }
-  GF.Library.Import({ v = 1, id = "auto", title = "A", steps = { s3, { text = "c" } } }); R.Stop(); R.Start("auto")
+  GF.Library.Import({ v = 1, id = "auto", title = "A", steps = { s3, { text = "c" } } }); R.Stop(); R.Forget("auto"); R.Start("auto")
   local st3 = R.Goals(R.Guide().steps[1], 1)
   check(st3[1].have == 3 and st3[1].need == 10 and not st3[1].done and st3[2].done and at(1), "objective goals read the quest log")
   all = H.Acts(s3, st3)
@@ -715,6 +715,134 @@ do
   game.done[3861] = false; GF.Run.Evaluate(); check(GF.Run.Index() == 1, "repeatable turn-in: not done by the flag")
   GF.Run.OnEvent("QUEST_TURNED_IN", 3861); check(GF.Run.Index() == 2, "QUEST_TURNED_IN finishes the turn-in step")
   GF.Run.Stop(); GF.Library.Remove("rep")
+end
+-- the place in a guide is kept when the player leaves it (another guide, Stop)
+do
+  local R, L = GF.Run, GF.Library
+  local function G2(id, n) local g = { v = 1, id = id, title = id, steps = {} }; for i = 1, n or 5 do g.steps[i] = { text = "s" .. i, done = { type = "kill", npc = i, count = 2 } } end; return g end
+  local function kill(npc, n) R.OnKill(("Creature-0-1-0-0-%d-%010d"):format(npc, n)) end
+  L.Import(G2("one")); L.Import(G2("two"))
+  R.Start("one"); R.Goto(3); kill(3, 1)
+  R.Start("two"); check(R.Index() == 1 and R.Progress(3) == 0, "another guide starts at its own step 1")
+  local p = R.Progressed("one"); check(p and p.done == 2 and p.step == 3 and p.total == 5 and not p.parts, "the list knows the place in the guide that was left")
+  check(R.Progressed("two") and R.Progressed("none") == nil, "a guide being followed has a place, an unknown one has none")
+  R.Goto(2); R.Start("one"); check(R.Index() == 3 and R.Progress(3) == 1, "back in the first guide: its step and its count")
+  check(GF.Char().run.saved.one == nil and GF.Char().run.saved.two.step == 2, "kept once, not twice")
+  R.Stop(); check(R.Guide() == nil and GF.Char().run.gprog == nil and next(GF.Char().run.saved) ~= nil, "Stop keeps the place too")
+  R.Start("one"); check(R.Index() == 3 and R.Progress(3) == 1, "... and Start goes on from it")
+  R.Restart(); check(R.Index() == 1 and R.Progress(3) == 0, "Restart is step 1 with nothing counted")
+  R.Start("two"); check(R.Progressed("one") == nil, "a guide nobody did a step of leaves nothing behind")
+  R.Forget("two"); check(R.Index() == 1 and R.Guide().id == "two", "forgetting the guide being followed starts it over")
+  R.Goto(4); L.Import(G2("two", 3)); R.Stop(); R.Start("two"); check(R.Index() == 4 and GF.Char().run.finished, "a new version with fewer steps: finished, not lost")
+  R.Stop(); L.Import(G2("two", 5)); R.Start("two"); check(R.Index() == 4 and not GF.Char().run.finished, "a new version with more steps goes on")
+  R.Stop(); L.Remove("two"); check(R.Progressed("two") == nil and GF.Char().run.saved.two == nil, "a deleted guide takes its place with it")
+  L.SetTest({ v = 1, id = L.TEST_ID, title = "t", steps = { { text = "a" }, { text = "b" } } })
+  R.Start(L.TEST_ID); R.Goto(2); R.Stop(); check(GF.Char().run.saved[L.TEST_ID] == nil, "the builder's test keeps nothing"); L.SetTest(nil)
+  -- parts travel with it
+  local g = G2("parts", 6); g.steps[1].part, g.steps[3].part, g.steps[5].part = "A", "B", "C"; L.Import(g)
+  R.Start("parts"); R.Goto(2); R.GoPart(2); R.Goto(3); R.Start("one"); p = R.Progressed("parts")
+  check(p.done == 3 and p.parts == 3 and p.part == 2, "progress over all parts: " .. p.done)
+  R.Start("parts"); check(R.Guide().part == 2 and R.PartList()[1].done == 1 and R.PartList()[2].done == 2, "back in the same part, the others as they were")
+  -- a profession guide is built anew: another number of steps = another guide
+  L.Import(G2("profession-x", 9)); R.Start("profession-x"); R.Goto(8); R.Stop(); L.Import(G2("profession-x", 7)); R.Start("profession-x")
+  check(R.Index() == 1, "a rebuilt profession guide starts from the skill, not from an old number")
+  R.Stop(); L.Remove("profession-x")
+
+  -- the nearest part
+  for i, m in ipairs({ 1, 1, 1, 1, 2, 2 }) do g.steps[i].at = i ~= 3 and { map = m, x = i, y = i } or nil end
+  local yd = { 50, 40, 0, 30, nil, nil }
+  local old = R.Env.yards; R.Env.yards = function(at) return at.map == 1 and yd[at.x] or nil end
+  L.Import(g); R.Forget("parts"); R.Start("parts"); R.Goto(2)
+  local l = R.PartList(nil, true)
+  check(l[1].yards == 40 and l[2].yards == 30 and l[2].near and not l[1].near, "the way to the next step of each part that has a spot, the nearest marked")
+  check(l[3].yards == nil and not l[3].near and R.PartList()[1].yards == nil, "another continent: no way; and only when asked for")
+  R.GoPart(2); R.Goto(3); l = R.PartList(nil, true); check(l[2].yards == nil and l[1].near, "a finished part is not the nearest")
+  R.Env.yards = old
+  R.Stop(); L.Remove("parts"); L.Remove("one"); check(R.Asked() == nil, "nothing asked")
+end
+-- the questions: go ahead to where the quest log says, back when a quest is given up
+do
+  local R, L = GF.Run, GF.Library
+  local function q(id, state) return { text = state .. id, done = { type = "quest", id = id, state = state } } end
+  local k = { text = "kill", done = { type = "kill", npc = 6 } }
+  game.logged, game.done, game.complete = {}, {}, {}
+  L.Import({ v = 1, id = "ask", title = "ask", steps = { k, q(1, "accept"), k, q(1, "turnin"), k, q(2, "accept"), k, q(2, "turnin"), { text = "end" } } })
+  R.Start("ask"); check(R.Asked() == nil, "no quest done: nothing to ask"); R.Stop()
+  game.done[1] = true; R.Start("ask"); local a = R.Asked()
+  check(R.Index() == 1 and a and a.kind == "ahead" and a.to == 5, "quest 1 is done: asks for step 5, does not jump by itself")
+  R.Answer(false); check(R.Index() == 1 and not R.Asked(), "no: stays"); R.Start("ask"); check(not R.Asked(), "... and is not asked again")
+  game.done[2] = true; R.Start("ask"); a = R.Asked(); check(a and a.to == 9, "further than before: asks"); R.Answer(true); check(R.Index() == 9, "yes: there")
+  R.Forget("ask"); game.done[1] = nil; R.Start("ask"); check(not R.Asked(), "a quest on the way that is not done: never skipped")
+  game.done[1] = true; game.done[2] = nil; R.Forget("ask"); R.Start("ask"); R.Goto(6); check(R.Asked() == nil, "the player went there himself: the question is gone")
+  -- given up
+  game.done = {}; R.Forget("ask"); R.Start("ask"); R.Goto(2); game.logged[1] = true; R.Evaluate(); check(R.Index() == 3, "quest 1 taken")
+  R.OnQuestGone(1); check(not R.Asked(), "still in the log: nothing")
+  game.logged[1] = nil; R.OnQuestGone(7); check(not R.Asked(), "a quest the guide does not have")
+  R.OnQuestGone(1); a = R.Asked(); check(a and a.kind == "back" and a.to == 2 and a.quest == 1 and R.Index() == 3, "given up: asks for the step that takes it")
+  game.logged[1] = true; check(R.Asked() == nil, "taken again: the question is gone"); game.logged[1] = nil
+  R.OnQuestGone(1); R.Answer(true); check(R.Index() == 2, "yes: back on it"); game.logged[1] = true; R.Evaluate(); check(R.Index() == 3, "and it goes on when the quest is taken")
+  R.Goto(5); game.logged[1] = nil; R.OnQuestGone(1); check(not R.Asked(), "no step ahead needs it")
+  -- handed in: the log loses it too
+  local after = {}; local oldT, oldG = C_Timer, GetTime
+  C_Timer, GetTime = { After = function(_, fn) after[#after + 1] = fn end }, function() return 10 end
+  R.Forget("ask"); R.Start("ask"); R.Goto(4)
+  R.OnEvent("QUEST_REMOVED", 1); R.OnEvent("QUEST_TURNED_IN", 1); for _, fn in ipairs(after) do fn() end
+  check(not R.Asked() and R.Index() == 5, "a hand-in, also of a repeatable quest, is not giving up")
+  after = {}; R.Forget("ask"); R.Start("ask"); R.Goto(7); R.OnEvent("QUEST_REMOVED", 2); for _, fn in ipairs(after) do fn() end
+  check(R.Asked() and R.Asked().to == 6, "giving up is")
+  C_Timer, GetTime = oldT, oldG
+  R.Stop(); L.Remove("ask"); game.logged, game.done = {}, {}
+end
+-- the Target button: a name out of a guide can never bring a command of its own
+do
+  local G = GF.Guide
+  check(G.TargetMacro("Kobold Vermin", "/tm") == "/cleartarget\n/targetexact Kobold Vermin\n/tm !8", "target and mark")
+  check(G.TargetMacro("Weevil K. Neevil") == "/cleartarget\n/targetexact Weevil K. Neevil", "no marker command: only the target")
+  for _, bad in ipairs({ "A\n/run x()", "A\r/run x()", "A;B", "[@player] A", "/run x()", "A/run", "A|cff", "A\0B", "", "  ", "...", ("a"):rep(61), "Ragn\195\164r", "A\n" }) do
+    check(G.TargetMacro(bad, "/tm") == nil, ("no button for the name %q"):format(bad))
+  end
+  check(G.TargetMacro(nil) == nil and G.TargetMacro(5) == nil and G.TargetMacro({}) == nil, "no name, no button")
+  for _, bad in ipairs({ "tm", "/tm\n/run", "/tm x", "/a;b", 5 }) do check(G.TargetMacro("A", bad) == "/cleartarget\n/targetexact A", "a marker command that looks odd is left out") end
+  check(not G.ValidMacro("/tm 8") and not G.ValidMacro("/cleartarget"), "a guide still cannot write these commands")
+  -- which unit
+  local R, L = GF.Run, GF.Library
+  local s = { text = "x", npc = { id = 1, name = "Giver" }, mob = { id = 2, name = "Mob" }, goals = { { type = "kill", npc = 2 }, { type = "talk", npc = 1 } } }
+  L.Import({ v = 1, id = "unit", title = "u", steps = { s, { text = "y", npc = { id = 1 } }, { text = "z", npc = { id = 1, name = "Giver" }, done = { type = "quest", id = 5, state = "accept" } } } })
+  R.Start("unit"); check(R.Unit(R.Guide().steps[1], 1) == "Mob", "the mob to kill"); R.OnKill("Creature-0-1-0-0-2-0000000001"); check(R.Unit(R.Guide().steps[1], 1) == "Giver", "then the one to talk to")
+  check(R.Unit(R.Guide().steps[2], 2) == nil and R.Unit(R.Guide().steps[3], 3) == "Giver", "no name: none; the quest giver of a quest step")
+  R.Stop(); L.Remove("unit")
+end
+-- quests of the step taken and handed in (/og auto)
+do
+  local R, L, A = GF.Run, GF.Library, GF.Auto
+  local did, quest, shift, choices, money, able = {}, 5, false, 0, 0, true
+  local function Did() local t = table.concat(did, " "); did = {}; return t end
+  local function note(name) return function(v) did[#did + 1] = name .. (v ~= nil and tostring(v) or "") end end
+  IsShiftKeyDown = function() return shift end; GetQuestID = function() return quest end; IsQuestCompletable = function() return able end
+  AcceptQuest, CompleteQuest, GetQuestReward = note("accept"), note("complete"), note("reward")
+  GetNumQuestChoices = function() return choices end; GetQuestMoneyToGet = function() return money end
+  local act, avail = { { questID = 4, isComplete = true }, { questID = 6, isComplete = false } }, { { questID = 9 }, { questID = 5 } }
+  C_GossipInfo = { GetActiveQuests = function() return act end, GetAvailableQuests = function() return avail end, SelectActiveQuest = note("active"), SelectAvailableQuest = note("available") }
+  GetNumActiveQuests = function() return #act end; GetNumAvailableQuests = function() return #avail end
+  GetActiveTitle = function(i) return "t", act[i].isComplete end; GetActiveQuestID = function(i) return act[i].questID end
+  GetAvailableQuestInfo = function(i) return false, 1, false, false, avail[i].questID end
+  SelectActiveQuest, SelectAvailableQuest = note("active#"), note("available#")
+  game.logged, game.done, game.complete = {}, {}, {}
+  L.Import({ v = 1, id = "aq", title = "a", steps = { { text = "x", goals = { { type = "quest", id = 4, state = "turnin" }, { type = "quest", id = 5, state = "accept" }, { type = "quest", id = 6, state = "turnin" } } }, { text = "y", done = { type = "quest", id = 9, state = "accept" } } } })
+  R.Start("aq")
+  local function fire(e) A.OnEvent(e); return Did() end
+  check(not A.On() and fire("QUEST_DETAIL") == "" and fire("GOSSIP_SHOW") == "", "off by default")
+  GF.DB().ui.autoQuest = true
+  check(fire("GOSSIP_SHOW") == "active4", "the list: hand in first"); act[1].isComplete = false
+  check(fire("GOSSIP_SHOW") == "available5" and fire("QUEST_GREETING") == "available#2", "then take the quest of the step, not the first in the list")
+  check(fire("QUEST_DETAIL") == "accept", "takes it"); quest = 9; check(fire("QUEST_DETAIL") == "", "a quest of a later step is left alone"); quest = 77; check(fire("QUEST_DETAIL") == "", "... and one the guide does not know")
+  quest = 4; check(fire("QUEST_PROGRESS") == "complete" and fire("QUEST_COMPLETE") == "reward0" and fire("QUEST_DETAIL") == "", "hands in")
+  able = false; check(fire("QUEST_PROGRESS") == "", "not finished yet"); able = true
+  choices = 1; check(fire("QUEST_COMPLETE") == "reward1", "one reward is no choice"); choices = 2; check(fire("QUEST_COMPLETE") == "", "two rewards: the player chooses"); choices = 0
+  money = 100; check(fire("QUEST_COMPLETE") == "", "it costs money: the player decides"); money = 0
+  shift = true; check(fire("QUEST_COMPLETE") == "" and fire("GOSSIP_SHOW") == "", "Shift: by hand"); shift = false
+  game.done[4] = true; check(fire("QUEST_COMPLETE") == "", "already done")
+  R.Stop(); check(fire("QUEST_DETAIL") == "", "no guide, nothing"); GF.DB().ui.autoQuest = nil; L.Remove("aq"); game.done = {}
 end
 -- profession routes are guides of the list (2026-12-19: no planner window)
 do

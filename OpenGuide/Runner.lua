@@ -368,6 +368,25 @@ function R.Check(s, i)
   return CheckOne(s, i, s.done)
 end
 
+-- the unit a step is about and the player still needs: the `npc` or the `mob` of the step, by name. Of two, the one an open objective is
+-- about; none when the objectives about it are all done
+function R.Unit(s, i)
+  local states = R.Goals(s, i)
+  local free
+  for _, k in ipairs({ "mob", "npc" }) do
+    local t = s[k]
+    if t and t.name then
+      local about, open = false, false
+      for _, g in ipairs(states) do
+        if g.goal.npc and g.goal.npc == t.id then about = true; open = open or not g.done end
+      end
+      if open then return t.name end
+      if not about then free = free or t.name end
+    end
+  end
+  return free
+end
+
 -- standing on the step's spot (inside its radius)
 function R.Arrived(s)
   if not s.at then return false end
@@ -387,6 +406,8 @@ local function Open(t, fn)
     fn(s.done, nil, i)
   end
 end
+
+R.Open = Open
 
 -- npc ids the current step still wants dead
 local function WantsKill(id)
@@ -452,6 +473,67 @@ function R.Evaluate()
   return moved
 end
 
+-- The game knows quests the guide did not see: done before it was started, or given up in the middle of it. The runner never jumps by
+-- itself. It asks (the tracker shows the question): R.ask = { kind = "ahead" | "back", to = step, id =, part =, quest = }.
+-- the quests a step is about, and whether all of them were handed in; nil: the step is about none
+local function QuestsDone(s)
+  local all
+  for _, d in ipairs(GF.Guide.Goals(s)) do
+    local q = d.type == "quest" and d.id or d.type == "objective" and d.quest
+    if q then all = all ~= false and Env.questDone(q) and true or false end
+  end
+  return all
+end
+-- the step after the last one whose quest was handed in, when no step on the way there has a quest that was not. nil: nothing to skip
+function R.Ahead()
+  local g, st = R.Guide(), State()
+  if not g then return end
+  local to
+  for i = st.step, #g.steps do
+    local done = QuestsDone(g.steps[i])
+    if done == false then break end
+    if done then to = i + 1 end
+  end
+  return to and to > st.step and to or nil
+end
+local function AskAhead()
+  local st = State()
+  local to = st.id ~= GF.Library.TEST_ID and R.Ahead() or nil
+  if to and to ~= (st.declined and st.declined[st.part or ""]) then R.ask = { kind = "ahead", to = to, id = st.id, part = st.part } end
+end
+-- the player gave up a quest that a step ahead still needs: back to the step that takes it
+function R.OnQuestGone(quest)
+  local g, st = R.Guide(), State()
+  if not g or st.id == GF.Library.TEST_ID or Env.questDone(quest) or Env.questLogged(quest) then return end
+  local from, needed
+  for i, s in ipairs(g.steps) do
+    for _, d in ipairs(GF.Guide.Goals(s)) do
+      if d.type == "quest" and d.id == quest and d.state == "accept" then if i < st.step then from = i end
+      elseif i >= st.step and (d.type == "quest" and d.id == quest or d.type == "objective" and d.quest == quest) then needed = true end
+    end
+  end
+  if from and needed then R.ask = { kind = "back", to = from, id = st.id, part = st.part, quest = quest }; Fire() end
+end
+-- the question that is open, nil when it no longer fits (the player went on by himself, took the quest again ...)
+function R.Asked()
+  local a, st = R.ask, State()
+  if not a then return end
+  if a.id ~= st.id or a.part ~= st.part or a.kind == "ahead" and a.to <= st.step
+    or a.kind == "back" and (a.to >= st.step or Env.questLogged(a.quest) or Env.questDone(a.quest)) then R.ask = nil end
+  return R.ask
+end
+function R.Answer(yes)
+  local a, st = R.Asked(), State()
+  R.ask = nil
+  if a and yes then
+    if a.kind == "ahead" then R.Goto(a.to); R.Evaluate() else R.RestartFrom(a.to) end
+  elseif a and a.kind == "ahead" then
+    st.declined = st.declined or {}
+    st.declined[st.part or ""] = a.to -- not asked again for the same step
+  end
+  Fire()
+end
+
 -- what the runner remembers of the guide, or of the part it is in
 local PLACE = { "step", "prog", "seen", "gprog", "gseen", "finished", "view", "armed", "base" }
 local function Fresh(st) for _, k in ipairs(PLACE) do st[k] = nil end; st.step, st.prog, st.seen = 1, {}, {} end
@@ -473,18 +555,90 @@ function R.GoPart(k)
   local list = GF.Guide.Parts(g)
   if not list[k] then return end
   Enter(st, list, k)
-  R.Evaluate(); Fire()
+  R.ask = nil
+  R.Evaluate(); AskAhead(); Fire()
 end
--- how far the player is: a list { name, done, total, current }, one for each part
-function R.PartList()
-  local g, st, out = R.Whole(), State(), {}
+-- how far the player is in each part of a guide (nil: of the one being followed): a list { name, done, total, current }. With
+-- `far` also yards = the way to the spot of the next step in it (nil: it has none, or it is on another continent), and `near` on
+-- the closest part that is not finished
+function R.PartList(id, far)
+  local st, out = R.Place(id), {}
+  local g = GF.Library.Get(id or State().id or "")
   if not g then return out end
-  local now = PartNo(g, st)
+  local now, near = PartNo(g, st or {}), nil
   for k, p in ipairs(GF.Guide.Parts(g)) do
-    local place, total = k == now and st or st.parts and st.parts[p.name], p.to - p.from + 1
-    out[k] = { name = p.name, total = total, done = place and math.min(total, (place.step or 1) - 1) or 0, current = k == now }
+    local place, total = nil, p.to - p.from + 1
+    if st then place = k == now and st or st.parts and st.parts[p.name] end
+    local e = { name = p.name, total = total, done = place and math.min(total, (place.step or 1) - 1) or 0, current = st ~= nil and k == now }
+    if far and e.done < total then
+      for i = p.from + e.done, p.to do
+        if g.steps[i].at then e.yards = Env.yards(g.steps[i].at) break end
+      end
+      if e.yards and (not near or e.yards < near.yards) then near = e end
+    end
+    out[k] = e
   end
+  if near then near.near = true end
   return out
+end
+
+-- The place in a guide the player left for another one is kept: run.saved[guide id] = the same fields as `run` itself. The builder's
+-- test guide has no place to keep.
+local function Keep(st)
+  local id = st.id
+  if not id or id == GF.Library.TEST_ID then return end
+  local g = GF.Library.Get(id)
+  local moved = (st.step or 1) > 1 or st.parts ~= nil
+  for _, t in ipairs({ "prog", "seen", "gprog", "gseen" }) do moved = moved or st[t] ~= nil and next(st[t]) ~= nil end
+  if not g or not moved then return end
+  local keep = { part = st.part, parts = st.parts, declined = st.declined, steps = #g.steps }
+  for _, f in ipairs(PLACE) do keep[f] = st[f] end
+  keep.view, keep.base = nil, nil -- what is on screen, and what was in the bags then
+  st.saved = st.saved or {}
+  st.saved[id] = keep
+end
+local function Clear(st) Fresh(st); st.id, st.part, st.parts, st.declined = nil, nil, nil, nil end
+local function Load(st, g)
+  Clear(st)
+  local back = st.saved and st.saved[g.id]
+  st.id = g.id
+  if not back then return end
+  st.saved[g.id] = nil
+  -- a profession guide is worked out again for each session (prices): in another list of steps the number means nothing
+  if back.steps ~= #g.steps and g.id:find("^profession%-") then return end
+  for _, f in ipairs(PLACE) do st[f] = back[f] end
+  st.part, st.parts, st.declined = back.part, back.parts, back.declined
+  st.step, st.finished = st.step or 1, nil -- Evaluate says whether it is finished: the guide may have grown since
+  st.prog, st.seen = st.prog or {}, st.seen or {}
+end
+-- the place in a guide (nil: the one being followed), nil when the player has none
+function R.Place(id)
+  local st = State()
+  if not id or st.id == id then return st.id and st or nil end
+  return st.saved and st.saved[id] or nil
+end
+-- how far the player is in a guide he follows or left: { done, total, step, part, parts }, nil when he has no place in it
+function R.Progressed(id)
+  local place, g = R.Place(id), GF.Library.Get(id)
+  if not place or not g then return end
+  local out = { done = 0, total = #g.steps }
+  local list = g.steps[1].part and R.PartList(id) or {}
+  if list[1] then
+    for k, p in ipairs(list) do out.done = out.done + p.done; if p.current then out.part = k end end
+    out.parts = #list
+  else
+    out.done = math.min(out.total, (place.step or 1) - 1)
+  end
+  out.step = math.min(out.total, out.done + 1)
+  return out
+end
+-- forget the place in a guide: "Start over", and a guide that is deleted
+function R.Forget(id)
+  local st = State()
+  if st.saved then st.saved[id] = nil end
+  if st.id ~= id then return end
+  Clear(st); st.id = id
+  R.ask = nil
 end
 
 -- from: a step number, counted through the whole guide
@@ -492,17 +646,18 @@ function R.Start(id, from)
   local g = GF.Library.Get(id)
   if not g then return false end
   local st = State()
-  if st.id ~= id then st.id, st.part, st.parts = id, nil, nil; Fresh(st) end
+  if st.id ~= id then Keep(st); Load(st, g) end
   local list = GF.Guide.Parts(g)
   if from and list[1] then
     for k, p in ipairs(list) do if from >= p.from and from <= p.to then Enter(st, list, k); from = from - p.from + 1; break end end
   end
   if from then st.step = from end
-  R.Evaluate(); Fire()
+  R.ask = nil
+  R.Evaluate(); AskAhead(); Fire()
   return true
 end
 
-function R.Stop() local st = State(); for _, k in ipairs(PLACE) do st[k] = nil end; st.id, st.part, st.parts = nil, nil, nil; Fire() end
+function R.Stop() local st = State(); Keep(st); Clear(st); st.step, st.prog, st.seen = nil, nil, nil; R.ask = nil; Fire() end
 -- Start over from step i: what the guide counted for steps i and later is forgotten (kills, talks, "friendly"); what the game itself
 -- knows (quests, bags, skill) still counts, so a step whose real condition holds finishes again at once.
 function R.RestartFrom(i)
@@ -518,7 +673,7 @@ function R.RestartFrom(i)
   R.Evaluate()
 end
 function R.Armed() local st = State(); return st.armed ~= nil and st.armed == st.step end
-function R.Restart() local st = State(); local id = st.id; st.id = nil; R.Start(id) end
+function R.Restart() local id = State().id; if id then R.Forget(id); R.Start(id) end end
 
 -- The step the player has reached (Index) only moves forward: by the guide itself, or by hand (Next on a manual step, a jump
 -- ahead). Going back to read an earlier step only changes what is on screen (View); the reached step stays where it was.
@@ -675,12 +830,20 @@ end
 local NPC_WINDOW = { GOSSIP_SHOW = true, QUEST_DETAIL = true, QUEST_PROGRESS = true, QUEST_COMPLETE = true, QUEST_GREETING = true, MERCHANT_SHOW = true,
   TRAINER_SHOW = true, TAXIMAP_OPENED = true, BANKFRAME_OPENED = true, MAIL_SHOW = true, AUCTION_HOUSE_SHOW = true, PET_STABLE_SHOW = true,
   CONFIRM_BINDER = true, ITEM_TEXT_BEGIN = true }
+local handedIn = {} -- quest id -> when
 local function OnEvent(event, a, b, c)
   if event == "PLAYER_LEVEL_UP" and type(a) == "number" and Open_(a) then levelSeen = a end
   if event == "MERCHANT_CLOSED" then GF.merchantAt = GetTime and GetTime() or nil end
   if not R.Guide() then return end
   if event == "QUEST_TURNED_IN" and Open_(a) then
+    handedIn[a] = GetTime and GetTime() or 0
+    -- a kill or a talk the addon missed holds the guide up although its quest is done
+    if C_Timer and C_Timer.After then C_Timer.After(1, function() if R.Guide() then R.Evaluate(); AskAhead(); if R.ask then Fire() end end end) end
     Open("quest", function(d, k, i) if d.id == a and (d.state == "turnin" or d.state == "complete") then SetSeen(State(), i, k) end end)
+  end
+  -- a quest leaves the log when it is handed in and when it is given up: which one is known a moment later
+  if event == "QUEST_REMOVED" and Open_(a) and C_Timer and C_Timer.After then
+    C_Timer.After(1, function() if not (handedIn[a] and GetTime() - handedIn[a] < 5) then R.OnQuestGone(a) end end)
   end
   -- kills: the combat log is closed to addons in Forever (registering COMBAT_LOG_EVENT_UNFILTERED raises "blocked from an action"),
   -- so a kill is a unit the player sees dead (target, nameplate, mouse-over) that others did not tap, or a corpse he loots;

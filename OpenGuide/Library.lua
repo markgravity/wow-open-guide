@@ -105,6 +105,7 @@ function L.Remove(id)
     Saved()[id] = nil
     local m = GF.DB().mine
     if m then m[id] = nil end
+    if GF.Run then GF.Run.Forget(id) end
     return true
   end
 end

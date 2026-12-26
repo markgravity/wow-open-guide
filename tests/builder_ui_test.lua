@@ -112,7 +112,7 @@ local popup
 StaticPopup_Show = function(which) popup = StaticPopupDialogs[which] end
 
 for _, file in ipairs({ "Libs/LibStub.lua", "Libs/LibDeflate.lua", "Libs/LibSerialize.lua", "Game.lua", "Core.lua", "Guide.lua", "Library.lua", "Share.lua", "Draft.lua", "Tags.lua", "Runner.lua",
-  "Scenes.lua", "Games/Forever/Maps.lua", "Tracker.lua", "Native.lua", "Picker.lua", "MapPick.lua", "Builder.lua", "Games/Forever/Guides/Chicken.lua" }) do dofile("OpenGuide/" .. file) end
+  "Scenes.lua", "Games/Forever/Maps.lua", "Tracker.lua", "Native.lua", "Auto.lua", "Category.lua", "Picker.lua", "Minimap.lua", "MapPick.lua", "Builder.lua", "Games/Forever/Guides/Chicken.lua" }) do dofile("OpenGuide/" .. file) end
 local GF = OpenGuide
 GF.Arrow = { On = function() return false end }; GF.Highlight = { On = function() return false end }
 local B, D, G = GF.Builder, GF.Draft, GF.Guide
@@ -529,7 +529,7 @@ do
   check(OpenGuideDB.ui.theme == "dark" and not S.light and S.INK == ink and S.INK[1] == D.INK[1], "/og dark changes the colours in place and is kept")
   -- the game's look: another tracker in the same place; the windows stay as they are
   local slash = SlashCmdList["OPENGUIDE"]
-  GF.Picker.Show(); GF.Builder.Show(); GF.Run.Start("westfall-chicken-pet"); GF.Tracker.Refresh()
+  GF.Picker.Show(); GF.Builder.Show(); GF.Run.Forget("westfall-chicken-pet"); GF.Run.Start("westfall-chicken-pet"); GF.Tracker.Refresh()
   check(OpenGuideTracker:IsShown() and OpenGuideNative == nil, "one tracker at a time")
   local band = S.COLORS.card.bg[1]
   slash("wow")
@@ -606,7 +606,7 @@ do
   L.Import(k); R.Start("kill-parts")
   R.OnKill("Creature-0-1-2-3-5-1"); R.OnKill("Creature-0-1-2-3-5-2"); R.GoPart(2); R.OnKill("Creature-0-1-2-3-5-3")
   check(R.Progress(1) == 1, "one kill in P2"); R.GoPart(1); check(R.Progress(1) == 2, "two kills in P1")
-  R.Start("top-pets")
+  R.Start("top-pets"); check(R.Guide().title == "Bear", "back in the part the player left"); R.GoPart(1)
   GF.Tracker.Refresh()
   check(OpenGuideTrackerPart._parent._shown and OpenGuideTracker._shown, "the tracker shows the part bar")
   OpenGuideTrackerPartNext:Click()
@@ -616,7 +616,7 @@ do
   OpenGuideSectionMenuRow3:Click()
   check(R.Guide().title == "Owl" and not OpenGuideSectionMenu._shown, "and a click there changes the part")
   -- the same in the game's look
-  SlashCmdList["OPENGUIDE"]("wow"); R.GoPart(1); GF.Tracker.Refresh()
+  R.Forget("top-pets"); R.Start("top-pets"); SlashCmdList["OPENGUIDE"]("wow"); GF.Tracker.Refresh()
   check(OpenGuideNative._shown and OpenGuideNativePart._parent._shown and OpenGuideNative.title:GetText() == "Top pets", "the game's look shows the part bar")
   OpenGuideNativePartNext:Click(); GF.Tracker.Refresh()
   check(R.Guide().title == "Bear" and OpenGuideNativeRow1.text:GetText() == "b1", "... its arrow goes to the next part")
@@ -665,6 +665,74 @@ do
   cmd("delpart"); check(#D.Parts(dr) == 2, "an empty part goes at once")
   cmd("test 3"); check(R.Guide().title == "Westfall cat" and R.Index() == 1, "a test starts in the right part"); cmd("stop")
   noErrors("parts in the builder")
+end
+
+-- the guide list: shelves, a page for each guide, its size
+do
+  local R, L, P, C = GF.Run, GF.Library, GF.Picker, GF.Category
+  local function G2(id, title, tags) return { v = 1, id = id, title = title, tags = tags, steps = { { text = "a", section = "One" }, { text = "b" }, { text = "c", section = "Two" } } } end
+  for _, c in ipairs({ { "pet", { "pet", "secret" } }, { "item", { "toy", "secret", "dungeon" } }, { "dungeon", { "dungeon", "quests", "travel" } }, { "dungeon", { "raid", "attunement", "quest chain" } },
+    { "item", { "bag", "quest chain" } }, { "leveling", { "warlock", "quest chain" } }, { "leveling", { "experience", "secret" } }, { "profession", { "enchanting", "merchants favor" } },
+    { "other", { "secret", "mage", "collection" } }, { "pet", { " Pets " } }, { "other", {} } }) do
+    check(C.Of(G2("x", "Something", c[2])) == c[1], table.concat(c[2], ",") .. " -> " .. C.Of(G2("x", "Something", c[2])))
+  end
+  check(C.Of(G2("x", "Mining 1-300")) == "profession" and C.Of(G2("x", "Westfall 10-15")) == "leveling" and C.Of(G2("x", "The best pet")) == "pet" and C.Of(G2("x", "The carpet")) == "other", "no tags: the words of the title")
+  for _, id in ipairs({ "s-a", "s-b" }) do R.Forget(id) end
+  L.Import(G2("s-a", "Alpha", { "toy" })); L.Import(G2("s-b", "Beta", { "dungeon" }))
+  R.Stop(); OpenGuideDB.ui.shelf = nil
+  P.Open(nil); P.Show(); P.Refresh()
+  local function shelf(key) for i = 1, 9 do local r = _G["OpenGuidePickerShelf" .. i]; if r and r._shown and r.key == key then return r end end end
+  local function shown() local k = 0; for i = 1, 200 do local r = _G["OpenGuidePickerRow" .. i]; if r and r._shown then k = k + 1 end end; return k end
+  check(shown() == #L.List() and shelf("all").count:GetText() == tostring(#L.List()), "all guides")
+  check(shelf("item") and shelf("dungeon") and not shelf("profession"), "only shelves with a guide on them")
+  shelf("item"):Click(); check(shown() == 1 and OpenGuidePickerRow1.id == "s-a" and OpenGuideDB.ui.shelf == "item", "a shelf, kept for the next time")
+  OpenGuidePickerRow1:Click(); local pg = OpenGuidePickerPage
+  check(pg._shown and pg.title:GetText() == "Alpha" and pg.start:GetText() == "Start" and not pg.again._shown and not pg.head._shown and not pg.video._shown and pg.del._shown, "a click opens its page")
+  check(OpenGuidePickerPart1.name:GetText() == "One" and OpenGuidePickerPart1.count:GetText() == "2 steps" and OpenGuidePickerPart2.count:GetText() == "1 step", "its sections")
+  OpenGuidePickerStart:Click(); check(R.Guide().id == "s-a" and not OpenGuidePicker._shown, "Start closes the window")
+  R.Next(); R.Next(); P.Show(); P.Refresh()
+  check(pg.at:GetText() == "Step 3 of 3" and pg.pct:GetText() == "67 %" and pg.start:GetText() == "Continue" and pg.again._shown and OpenGuidePickerPart1.check._shown, "the page knows how far it is")
+  R.Start("s-b"); P.Refresh(); check(pg.at:GetText() == "Step 3 of 3" and pg.start:GetText() == "Continue", "... also when another guide is followed")
+  OpenGuidePickerBack:Click(); check(not pg._shown and tonumber(shelf("started").count:GetText()) >= 2 and shelf("started").count:GetText() == tostring(#(function() local o = {}; for _, e in ipairs(L.List()) do if C.Has("started", e) then o[#o + 1] = e end end; return o end)()), "back; both are in progress")
+  local later = C_Timer.After; C_Timer.After = function(s, fn) if s < 1 then fn() end end -- the "Sure?" stays
+  P.Open("s-a"); OpenGuidePickerAgain:Click(); check(OpenGuidePickerAgain:GetText() == "Sure?" and R.Guide().id == "s-b", "Start over asks first")
+  OpenGuidePickerAgain:Click(); check(R.Guide().id == "s-a" and R.Index() == 1, "Start over: step 1")
+  P.Show(); OpenGuidePickerDelete:Click(); check(L.Get("s-a"), "Delete asks first"); OpenGuidePickerDelete:Click()
+  check(not L.Get("s-a") and R.Guide() == nil and not pg._shown and OpenGuidePicker._shown, "then deletes, stops it and goes back to the list")
+  C_Timer.After = later
+  check(shown() == #L.List(), "an empty shelf: all guides again")
+  -- the size
+  OpenGuidePicker:SetSize(1100, 800); OpenGuidePickerGrip._scripts.OnMouseUp(OpenGuidePickerGrip)
+  check(OpenGuideDB.ui.pickerSize[1] == 1100 and OpenGuideDB.ui.pickerSize[2] == 800, "the size is kept")
+  local wide = OpenGuidePickerRow1._w; OpenGuidePicker:SetSize(560, 430); P.Refresh(); check(OpenGuidePickerRow1._w >= 168 and wide >= 168 and wide < 200, "posters fill the row: " .. wide)
+  R.Stop(); L.Remove("s-b"); OpenGuidePicker:Hide()
+
+  -- the minimap button
+  local M = GF.Minimap
+  local x, y = M.Spot(0, 140, 140); check(x == 76 and math.abs(y) < 1e-9, "round: on the edge")
+  x, y = M.Spot(45, 140, 140, true); check(math.abs(x - 76) < 1e-9 and math.abs(y - 76) < 1e-9, "square: in the corner")
+  Minimap = CreateFrame("Frame", "Minimap"); Minimap:SetSize(140, 140); M.Refresh()
+  check(OpenGuideMinimapButton._shown, "there"); OpenGuideMinimapButton:Click(); check(OpenGuidePicker._shown, "a click opens the list"); OpenGuideMinimapButton:Click(); check(not OpenGuidePicker._shown, "and closes it")
+  SlashCmdList["OPENGUIDE"]("minimap"); check(not OpenGuideMinimapButton._shown and OpenGuideDB.ui.minimapOff, "/og minimap hides it"); SlashCmdList["OPENGUIDE"]("minimap"); check(OpenGuideMinimapButton._shown and not OpenGuideDB.ui.minimapOff, "and brings it back")
+
+  -- beside the game's quest tracker
+  local B = GF.Tracker.Beside
+  local q = { left = 1000, right = 1260, top = 700, bottom = 300 }
+  local l, t = B({ left = 950, right = 1230, top = 720, bottom = 400 }, q, 16); check(l == 704 and t == 720, "in the way: to its left")
+  check(B({ left = 600, right = 880, top = 720, bottom = 400 }, q, 16) == nil and B({ left = 1000, right = 1280, top = 290, bottom = 0 }, q, 16) == nil and B({ left = 1, right = 2, top = 2, bottom = 1 }, nil, 16) == nil, "not in the way: stays")
+  l, t = B({ left = 10, right = 290, top = 500, bottom = 100 }, { left = 0, right = 260, top = 600, bottom = 300 }, 16); check(l == 10 and t == 284, "no room on the left: under it")
+
+  -- the question under the tracker
+  L.Import({ v = 1, id = "q", title = "Q", steps = { { text = "t", done = { type = "quest", id = 501, state = "turnin" } }, { text = "u", mob = { id = 3, name = "Boar" } }, { text = "v" } } })
+  R.Start("q"); R.ask = { kind = "ahead", to = 2, id = "q" }; R.Fire()
+  check(OpenGuideAsk._shown and OpenGuideAskYes:GetText() == "Go to step 2", "the question"); OpenGuideAskYes:Click()
+  check(not OpenGuideAsk._shown and R.Index() == 2, "yes")
+  SLASH_TARGET_MARKER1 = "/tm"
+  local macro, label = GF.Tracker.Macro(R.Step(), 2); check(label == "Target" and macro:find("/targetexact Boar", 1, true), "the Target button")
+  macro, label = GF.Tracker.Macro({ macro = "/wave", mob = { name = "Boar" } }, 1); check(macro == "/wave" and label == "/wave", "a guide's own macro comes first")
+  R.Stop(); L.Remove("q")
+  GF.Keys.List(); check(OpenGuidePicker._shown, "the key for the list"); GF.Keys.List(); GF.Keys.Next(); GF.Keys.Prev()
+  noErrors("the guide list")
 end
 
 print(("%d checks, %d failed"):format(n, fails))

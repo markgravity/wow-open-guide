@@ -457,11 +457,50 @@ local function SavePos()
   UI().trackerPos = { f:GetLeft(), f:GetTop() }
 end
 
+-- The game's look has no ground: over the game's own quest tracker the two texts would run into each other. So it stands beside it.
+-- pure: a box = { left, right, top, bottom } in screen units; returns where our left edge and top go, nil when nothing is in the way
+function T.Beside(ours, theirs, gap)
+  if not theirs or ours.right <= theirs.left or ours.left >= theirs.right or ours.top <= theirs.bottom or ours.bottom >= theirs.top then return end
+  local w = ours.right - ours.left
+  if theirs.left - gap - w >= 0 then return theirs.left - gap - w, ours.top end
+  return ours.left, theirs.bottom - gap -- no room on its left: under it
+end
+-- where the quest tracker is drawn: the one of Improved Forever when it stands in for the game's. Only read, never touched: a change to
+-- a frame of the game from here would block its buttons
+local function QuestTracker()
+  for _, name in ipairs({ "IFObjectiveTrackerFrame", "ObjectiveTrackerFrame" }) do
+    local q = _G[name]
+    if type(q) == "table" and q.IsVisible and q:IsVisible() then
+      local box = q.NineSlice and q.NineSlice:IsVisible() and q.NineSlice or q
+      local k = box:GetEffectiveScale()
+      local l, r, t, b = box:GetLeft(), box:GetRight(), box:GetTop(), box:GetBottom()
+      if l and r and t and b and r > l and t > b then return { left = l * k, right = r * k, top = t * k, bottom = b * k } end
+    end
+  end
+end
+
 -- anchored by its top left corner, so the panel grows downwards when the list gets longer
+local dragging
 local function Place()
-  f:ClearAllPoints()
+  if dragging then return end
   local p = UI().trackerPos
-  if p and p[1] and p[2] then f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", p[1], p[2])
+  local x, y = p and p[1], p and p[2]
+  local side
+  if native then
+    local ok, nx, ny = pcall(function()
+      local k, ui = f:GetEffectiveScale(), UIParent:GetEffectiveScale()
+      local w, h = f:GetWidth() * k, Z.max * k -- its full height: it must not jump aside each time a step is longer
+      local left = x and x * k or (UIParent:GetRight() * ui - 320 * k - w)
+      local top = y and y * k or (UIParent:GetTop() * ui - 200 * k)
+      local a, b = T.Beside({ left = left, right = left + w, top = top, bottom = top - h }, QuestTracker(), 16 * ui)
+      if a then return a / k, b / k end
+    end)
+    if ok and nx then x, y, side = nx, ny, true end
+  end
+  if f.atX == x and f.atY == y and f.placed then return end
+  f.atX, f.atY, f.placed, f.aside = x, y, true, side
+  f:ClearAllPoints()
+  if x and y then f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
   else f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -320, -200) end
 end
 
@@ -506,6 +545,12 @@ end
 -- the macro button of the current step: a secure button, so its slash commands (target the chicken, /chicken, /cheer) run on the click.
 -- In a fight the game forbids moving or hiding a secure button and every frame it hangs on. So it is no part of the panel: it lies
 -- over its place on the current card, and in a fight it is only made invisible when the card has moved away under it.
+-- Its macro is the guide's own, or, on a step about an NPC or a mob, one of the addon's that targets and marks it (Guide.TargetMacro).
+function T.Macro(s, idx)
+  if s.macro then return s.macro, s.btn or (s.macro:match("^(/%S+)") or "Do it") end
+  local macro = GF.Guide.TargetMacro(GF.Run.Unit(s, idx), SLASH_TARGET_MARKER1)
+  if macro then return macro, "Target" end
+end
 local act -- the one of the look on the screen
 local acts = {}
 local function Act()
@@ -533,7 +578,8 @@ local function PlaceAct()
     step = g.steps[GF.Run.Index()]
     for _, r in ipairs(rows) do if r:IsShown() and r.idx == GF.Run.Index() then row = r end end
   end
-  local macro = row and step and step.macro
+  local macro, label
+  if row and step then macro, label = T.Macro(step, GF.Run.Index()) end
   if not macro and not act then return end
   local x, y
   if macro then
@@ -553,7 +599,7 @@ local function PlaceAct()
   if not macro then b:Hide() return end
   b.x, b.y, b.scale = x, y, f:GetScale()
   b:SetAttribute("macrotext", macro)
-  b:SetText(step.btn or (macro:match("^(/%S+)") or "Do it"))
+  b:SetText(label)
   b:SetScale(b.scale)
   b:ClearAllPoints(); b:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMLEFT", x, y)
   b:SetAlpha(1); b:Show()
@@ -606,7 +652,11 @@ local function MenuRow(i)
   r.no = r:CreateFontString(nil, "OVERLAY", "OpenGuideFaint"); r.no:SetPoint("LEFT", 6, 0); r.no:SetWidth(18); r.no:SetJustifyH("RIGHT")
   r.count = r:CreateFontString(nil, "OVERLAY", "OpenGuideSmall"); r.count:SetPoint("RIGHT", -6, 0)
   r.check = r:CreateTexture(nil, "ARTWORK"); r.check:SetSize(12, 12); r.check:SetPoint("RIGHT", -6, 0); S.Art(r.check, S.ART.check)
-  r.name = r:CreateFontString(nil, "OVERLAY", "OpenGuideText"); r.name:SetPoint("LEFT", 30, 0); r.name:SetPoint("RIGHT", -44, 0)
+  -- the way to a part; a pin on the nearest
+  r.far = r:CreateFontString(nil, "OVERLAY", "OpenGuideSmall"); r.far:SetPoint("RIGHT", -46, 0); r.far:SetJustifyH("RIGHT")
+  r.pin = r:CreateTexture(nil, "ARTWORK"); r.pin:SetTexture(MEDIA .. "place"); r.pin:SetSize(10, 11); r.pin:SetPoint("RIGHT", r.far, "LEFT", -4, 0)
+  r.pin:SetVertexColor(S.FLAG[1], S.FLAG[2], S.FLAG[3])
+  r.name = r:CreateFontString(nil, "OVERLAY", "OpenGuideText"); r.name:SetPoint("LEFT", 30, 0)
   r.name:SetJustifyH("LEFT"); r.name:SetWordWrap(false)
   r:SetScript("OnClick", function(self) menu:Hide(); if self.go then self.go() end end)
   return r
@@ -616,8 +666,8 @@ end
 local function MenuItems(g)
   local out, cur = {}, 1
   if menu.parts then
-    for k, p in ipairs(GF.Run.PartList()) do
-      out[k] = { name = p.name, done = p.done, total = p.total, go = function() GF.Run.GoPart(k) end }
+    for k, p in ipairs(GF.Run.PartList(nil, true)) do
+      out[k] = { name = p.name, done = p.done, total = p.total, yards = p.yards, near = p.near, go = function() GF.Run.GoPart(k) end }
       if p.current then cur = k end
     end
   else
@@ -655,6 +705,10 @@ local function FillMenu()
     local faint = native and { .6, .6, .6 } or S.FAINT
     r.no:SetTextColor(faint[1], faint[2], faint[3])
     r.check:SetShown(done >= total)
+    r.far:SetText(it.yards and ("%d yd"):format(it.yards) or ""); r.pin:SetShown(it.near and true or false)
+    local way = it.near and (native and { 1, .82, 0 } or S.RED) or faint
+    r.far:SetTextColor(way[1], way[2], way[3])
+    r.name:SetPoint("RIGHT", it.yards and -(50 + r.far:GetStringWidth() + (it.near and 16 or 0)) or -44, 0)
     r.count:SetText(done >= total and "" or ("%d/%d"):format(done, total))
     r:ClearAllPoints(); r:SetPoint("TOPLEFT", 6, -6 - (i - 1) * 20)
     r:Show()
@@ -684,6 +738,40 @@ local function ToggleMenu(parts)
   local _, cur = MenuItems(g)
   menu.off = math.max(0, cur - math.ceil(MENU_ROWS / 2))
   menu:Show(); FillMenu()
+end
+
+-- a question of the runner (R.Asked) under the tracker: go on to the step the player has really reached, or back to a quest he gave up
+local asks = {}
+local function PlaceAsk()
+  local a = f and f:IsShown() and GF.Run.Asked() or nil
+  for look, b in pairs(asks) do if not a or look ~= native then b:Hide() end end
+  if not a then return end
+  local b = asks[native]
+  if not b then
+    b = CreateFrame("Frame", native and "OpenGuideAskNative" or "OpenGuideAsk", f, "BackdropTemplate")
+    asks[native] = b
+    S.Panel(b, "current", 12)
+    b:EnableMouse(true)
+    b.text = b:CreateFontString(nil, "OVERLAY", native and "GameFontHighlight" or "OpenGuideText")
+    b.text:SetPoint("TOPLEFT", 12, -9); b.text:SetPoint("RIGHT", -12, 0); b.text:SetJustifyH("LEFT"); b.text:SetWordWrap(true)
+    b.yes = Push(b, "", 110, 22, "OpenGuideAskYes"); b.yes:SetPoint("BOTTOMLEFT", 10, 9)
+    b.yes:SetScript("OnClick", function() GF.Run.Answer(true) end)
+    b.no = Push(b, "Stay here", 90, 22, "OpenGuideAskNo"); b.no:SetPoint("LEFT", b.yes, "RIGHT", 6, 0)
+    b.no:SetScript("OnClick", function() GF.Run.Answer(false) end)
+  end
+  if native then Dark(b) end
+  if a.kind == "ahead" then
+    b.text:SetText(("You have already done the quests up to step %d."):format(a.to - 1))
+  else
+    local ok, title = pcall(function() return C_QuestLog.GetTitleForQuestID(a.quest) end)
+    b.text:SetText(("%s is no longer in your quest log. Step %d takes it again."):format(ok and type(title) == "string" and title or "A quest of this guide", a.to))
+  end
+  local g = GF.Run.Guide()
+  b.yes:SetText(a.to > #g.steps and "Finish" or ("Go to step %d"):format(a.to))
+  b:SetWidth(RowW()); b.text:SetWidth(RowW() - 24)
+  b:SetHeight(b.text:GetStringHeight() + 48)
+  b:ClearAllPoints(); b:SetPoint("TOPLEFT", f, "BOTTOMLEFT", PAD, -4)
+  b:Show()
 end
 
 local function GotoSection(delta)
@@ -716,8 +804,11 @@ local function Scale() return math.max(.7, math.min(1.5, UI().trackerScale or 1)
 -- a new scale; the top left corner stays where it is
 local function Rescale()
   local left, top, old, s = f:GetLeft(), f:GetTop(), f:GetScale(), Scale()
+  if f.aside then local p = UI().trackerPos; left, top = p and p[1], p and p[2] end -- the player's own spot, not the one beside the quest tracker
   f:SetScale(s)
-  if left and top and s ~= old then UI().trackerPos = { left * old / s, top * old / s }; Place() end
+  f.placed = nil
+  if left and top and s ~= old then UI().trackerPos = { left * old / s, top * old / s } end
+  Place()
 end
 -- the parts of the panel that have two sizes
 local function SizePanel()
@@ -749,19 +840,21 @@ function T.Resize()
   if frames[native] == old then SizePanel(); Rescale(); T.Refresh() return end
   -- the other tracker takes its place, by its top left corner
   local left, top, s = old:GetLeft(), old:GetTop(), old:GetScale()
+  if old.aside then local p = UI().trackerPos; left, top = p and p[1], p and p[2] end
   if left and top then UI().trackerPos = { left * s / Scale(), top * s / Scale() } end
   old:Hide()
   f = nil
   T.Create()
-  SizePanel(); f:SetScale(Scale()); Place()
+  SizePanel(); f:SetScale(Scale()); f.placed = nil; Place()
   T.Refresh()
 end
 
 local function Drag(self)
+  dragging = true
   self:StartMoving()
   if act then if InCombatLockdown() then act:SetAlpha(0) else act:Hide() end end
 end
-local function Drop(self) self:StopMovingOrSizing(); SavePos(); Place(); PlaceAct() end
+local function Drop(self) self:StopMovingOrSizing(); dragging = nil; f.placed = nil; SavePos(); Place(); PlaceAct() end
 -- wheel: scroll the step list; with Ctrl: size of the panel
 local function Wheel(d)
   if IsControlKeyDown and IsControlKeyDown() then
@@ -815,7 +908,7 @@ function T.Create()
     local a = GF.Run.Env.bearing and GF.Run.Env.bearing(self.at)
     if a then self.arrow:SetRotation(a) end
   end)
-  f.close = S.RoundButton(f, "OpenGuideTrackerClose", "close", "Stop this guide", "Your place in it is forgotten.")
+  f.close = S.RoundButton(f, "OpenGuideTrackerClose", "close", "Stop this guide", "Your place in it is kept.")
   f.close:SetPoint("TOPRIGHT", -8, -8)
   f.close:SetScript("OnClick", Stop)
   f.min = S.RoundButton(f, "OpenGuideTrackerMin", "up", function() return UI().trackerMin and "Show all steps" or "Show only the current step" end)
@@ -1057,7 +1150,7 @@ local function Fill(r, idx, s, current, done, ticked)
   local go = current and not finished_ and true or false
   r.go:SetShown(go)
   r.go:SetText("Next")
-  local wantAct = current and s.macro and true or false -- its button: PlaceAct
+  local wantAct = current and not finished_ and T.Macro(s, idx) and true or false -- its button: PlaceAct
   -- the buttons stand on the last line when it leaves room, else under it
   local need = (go and 66 or 0) + (wantAct and 102 or 0)
   if need > 0 then h = h + ((x + (when ~= "" and r.when:GetStringWidth() or 0) + need <= tw and not s.goals) and 6 or 26) end
@@ -1170,7 +1263,9 @@ function T.Refresh()
   end
   f:SetHeight(-y)
   f:Show()
+  Place()
   PlaceAct()
+  PlaceAsk()
   FillMenu()
 end
 
@@ -1179,7 +1274,8 @@ GF.Run.Subscribe(T.Refresh)
 if C_Timer and C_Timer.NewTicker then
   C_Timer.NewTicker(0.5, function()
     local s = GF.Run.Guide() and GF.Run.Step()
-    if s and s.at and f and f:IsShown() then T.Refresh() end
+    if not (f and f:IsShown()) then return end
+    if s and s.at then T.Refresh() elseif native then Place(); PlaceAct() end -- the quest tracker grew
   end)
 end
 local ev = CreateFrame("Frame")

@@ -33,7 +33,10 @@ Tracker.lua
 Native.lua
 Arrow.lua
 Highlight.lua
+Auto.lua
+Category.lua
 Picker.lua
+Minimap.lua
 MapPick.lua
 Builder.lua
 Games\Forever\Guides\Demo.lua
