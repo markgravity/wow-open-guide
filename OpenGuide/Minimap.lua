@@ -7,7 +7,7 @@ GF.Minimap = M
 
 local S = GF.Tracker.Style
 local b
-local START = 200 -- degrees, counter-clockwise from the right: the left side, a little down
+local START = 168 -- degrees, counter-clockwise from the right: the left side, a little up (Spoken and others start a little down)
 local function UI() return GF.DB().ui end
 function M.On() return not UI().minimapOff end
 

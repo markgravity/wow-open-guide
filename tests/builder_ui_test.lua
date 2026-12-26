@@ -621,6 +621,7 @@ do
   OpenGuideNativePartNext:Click(); GF.Tracker.Refresh()
   check(R.Guide().title == "Bear" and OpenGuideNativeRow1.text:GetText() == "b1", "... its arrow goes to the next part")
   GF.Tracker.ShowParts(); check(OpenGuideSectionMenu._shown and OpenGuideSectionMenu.parts, "... the list of parts opens")
+  if OpenGuidePicker then OpenGuidePicker:Hide() end; GF.Picker.Show(); check(not OpenGuideSectionMenu._shown, "... and closes when the guide list comes up"); OpenGuidePicker:Hide(); GF.Tracker.ShowParts()
   OpenGuideSectionMenuRow3:Click(); GF.Tracker.Refresh(); check(R.Guide().title == "Owl", "... and a click there changes the part")
   R.Next(); GF.Tracker.Refresh(); check(OpenGuideNative.foot:GetText() == "Part finished: choose another part", "... a finished part says so")
   SlashCmdList["OPENGUIDE"]("wow")
@@ -704,7 +705,7 @@ do
   -- the size
   OpenGuidePicker:SetSize(1100, 800); OpenGuidePickerGrip._scripts.OnMouseUp(OpenGuidePickerGrip)
   check(OpenGuideDB.ui.pickerSize[1] == 1100 and OpenGuideDB.ui.pickerSize[2] == 800, "the size is kept")
-  local wide = OpenGuidePickerRow1._w; OpenGuidePicker:SetSize(560, 430); P.Refresh(); check(OpenGuidePickerRow1._w >= 168 and wide >= 168 and wide < 200, "posters fill the row: " .. wide)
+  local wide = OpenGuidePickerRow1._w; OpenGuidePicker:SetSize(560, 430); P.Refresh(); check(OpenGuidePickerRow1._w >= 162 and wide >= 162 and wide < 200, "posters fill the row: " .. wide)
   R.Stop(); L.Remove("s-b"); OpenGuidePicker:Hide()
 
   -- the minimap button

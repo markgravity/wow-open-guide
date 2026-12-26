@@ -799,6 +799,7 @@ function T.ShowParts()
   if not (g and g.whole and f and f:IsShown()) then return end
   if not (menu and menu:IsShown() and menu.parts) then ToggleMenu(true) end
 end
+function T.CloseMenu() if menu then menu:Hide() end end -- it lies over the other windows
 
 local function Scale() return math.max(.7, math.min(1.5, UI().trackerScale or 1)) * Z.scale end
 -- a new scale; the top left corner stays where it is

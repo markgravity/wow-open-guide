@@ -7,8 +7,8 @@ GF.Picker = P
 
 local W, H = 740, 610                   -- the size it has first; the player's own is kept (ui.pickerSize)
 local MIN_W, MIN_H, MAX_W, MAX_H = 560, 430, 1240, 920
-local HEAD, FOOT, RAIL, GAP = 84, 54, 146, 10 -- the picture on top, the buttons at the bottom, the shelves on the left, between posters
-local POSTER, ART = 168, 100            -- a poster is at least this wide; the height of its picture
+local HEAD, FOOT, RAIL, GAP = 84, 54, 164, 10 -- the picture on top, the buttons at the bottom, the shelves on the left, between posters
+local POSTER, ART = 162, 100            -- a poster is at least this wide; the height of its picture
 local PH = 4 + ART + 96 + 4
 local PAGE_HEAD = 132                   -- the picture of a guide's page
 local S = GF.Tracker.Style
@@ -254,6 +254,12 @@ local function Page()
   return page
 end
 
+-- the panel of the page lets a little through: what belongs to the list is hidden while a page is open
+local function ShowList(on)
+  for _, r in ipairs({ f.rail, f.scroll, f.new, f.imp, f.auto, f.compact, f.native, f.theme, f.close, f.icon, f.title, f.help }) do r:SetShown(on) end
+  if not on then f.none:Hide() end
+end
+
 -- a line "Zones   Westfall, Elwynn Forest"
 local function Fact(k)
   local r = page.facts[k]
@@ -285,6 +291,7 @@ end
 
 local function FillPage(g)
   Page()
+  ShowList(false)
   local id = g.id
   page.id = id
   local wide = f:GetWidth()
@@ -424,7 +431,7 @@ function P.Create()
     f.late = true
     C_Timer.After(0, function() f.late = nil; P.Refresh() end)
   end)
-  f:SetScript("OnShow", P.Refresh)
+  f:SetScript("OnShow", function() GF.Tracker.CloseMenu(); P.Refresh() end)
   f:Hide()
   rows = {}
   return f
@@ -436,6 +443,7 @@ function P.Refresh()
   if g then return FillPage(g) end
   open = nil
   if page then page:Hide() end
+  ShowList(true)
   local wide = f:GetWidth()
   f.banner.Set(S.MEDIA .. "world", wide - 8, .55)
   f.theme.icon:SetTexture(S.MEDIA .. (S.light and "moon" or "sun"))
