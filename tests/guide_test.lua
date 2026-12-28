@@ -975,10 +975,39 @@ do
   check(Run.Index() == 2, "loot still ticks without any event")
 
   Begin({ { text = "read" }, Kill(3669), { text = "after" } })
+  Run.OnEvent("BOSS_KILL", 586)
+  check(Run.Index() == 1, "a boss killed early waits")
+  clock = clock + 600; Run.Next()
+  check(Run.Index() == 3, "and ticks its step when that is reached")
+
+  Begin({ { text = "read" }, Kill(3669, 2), { text = "after" } })
+  Run.OnEvent("BOSS_KILL", 586); Run.Next(); Run.OnDead(Corpse(3669))
+  check(Run.Index() == 2 and Have() == 1, "a remembered kill and its corpse are one death")
+
+  Begin({ { text = "read" }, Kill(3669), Kill(3669), { text = "after" } })
   Run.OnEvent("BOSS_KILL", 586); Run.Next()
-  check(Run.Index() == 2, "an event before the step does not count")
+  check(Run.Index() == 3, "a remembered kill is used once")
+
+  -- run 1's boss must not tick anything in run 2
+  Begin({ { text = "read" }, Kill(3669), { text = "after" } })
+  Run.OnEvent("BOSS_KILL", 586); Run.OnEvent("PLAYER_ENTERING_WORLD"); Run.Next()
+  check(Run.Index() == 2, "forgotten after a loading screen (instance left or entered)")
   Run.OnDead(Corpse(3669))
-  check(Run.Index() == 3, "and leaves the corpse to tick it")
+  check(Run.Index() == 3, "the corpse still ticks")
+
+  Begin({ { text = "read" }, Kill(3669), { text = "after" } })
+  Run.OnEvent("BOSS_KILL", 586); clock = clock + 3601; Run.Next()
+  check(Run.Index() == 2, "forgotten after an hour")
+
+  for _, again in ipairs({ function() Run.Restart() end, function() Run.RestartFrom(1) end }) do
+    Begin({ { text = "read" }, Kill(3669), { text = "after" } })
+    Run.OnEvent("BOSS_KILL", 586); again(); Run.Next()
+    check(Run.Index() == 2, "forgotten on Start over")
+  end
+
+  Begin({ { text = "read" }, Kill(3669), { text = "after" } })
+  Run.Stop(); clock = clock + 20; Run.OnEvent("BOSS_KILL", 586); Run.Start("boss" .. ids); Run.Next()
+  check(Run.Index() == 3, "heard with no guide on, too")
 
   Begin({ Kill(3636, 3), { text = "after" } })
   for _ = 1, 3 do Run.OnDead(Corpse(3636)) end

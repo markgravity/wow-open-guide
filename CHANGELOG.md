@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Dungeons: a kill step for a Wailing Caverns boss ticks when the boss dies, without looting the body.
+- Dungeons: a kill step for a Wailing Caverns boss ticks when the boss dies, without looting the body. A boss killed before you reach its step ticks it when you get there.
 
 ## 1.3.0
 

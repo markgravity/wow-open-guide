@@ -453,6 +453,28 @@ function R.OnBags()
   return hit
 end
 
+-- A boss death can be heard twice: from its encounter (no GUID) and from its corpse (no encounter). Whichever comes first
+-- counts, the other one is taken for the same death. credit[npc] = { by = "boss" | "corpse", at = }, only when it was counted.
+local credit = {}
+-- A boss that dies while no open step wants it is remembered: slain[npc] = when. It counts when such a step becomes current.
+-- Forgotten on any loading screen (the instance was left or a new one entered), on Start over, and after an hour.
+local slain = {}
+local REMEMBER_FOR = 3600
+
+-- count the remembered bosses the current step wants; true when there was one
+local function Recall()
+  local hit = false
+  Open("kill", function(d, k, i)
+    local at = slain[d.npc]
+    if not at or Env.now() - at > REMEMBER_FOR then return end
+    slain[d.npc] = nil
+    credit[d.npc] = { by = "boss", at = Env.now() }
+    AddProg(State(), i, k, 1)
+    hit = true
+  end)
+  return hit
+end
+
 -- finish every step that is done, from the current one on
 function R.Evaluate()
   local g = R.Guide()
@@ -460,6 +482,7 @@ function R.Evaluate()
   local st, moved = State(), false
   while st.step <= #g.steps do
     local s = g.steps[st.step]
+    Recall()
     -- a step restarted by hand waits until its condition has been seen false once (the chicken still friendly, the item still in the bags)
     if st.armed == st.step then
       if R.Check(s, st.step) then break end
@@ -638,6 +661,7 @@ function R.Forget(id)
   local st = State()
   if st.saved then st.saved[id] = nil end
   if st.id ~= id then return end
+  slain, credit = {}, {}
   Clear(st); st.id = id
   R.ask = nil
 end
@@ -670,6 +694,7 @@ function R.RestartFrom(i)
     if m then for k in pairs(m) do if type(k) == "number" and k >= i then m[k] = nil end end end
   end
   st.step, st.finished, st.view, st.armed, st.base = i, nil, nil, i, nil
+  slain, credit = {}, {}
   Fire()
   R.Evaluate()
 end
@@ -687,6 +712,7 @@ function R.Goto(i)
   st.view, st.armed = nil, nil
   st.step = i; st.finished = st.step > #g.steps or nil
   Baseline()
+  if Recall() then R.Evaluate() end
   Fire()
 end
 function R.Next() local v, st = R.View(), State(); R.Goto(v < st.step and v + 1 or st.step + 1) end
@@ -713,9 +739,6 @@ function R.OnKill(guid)
   if hit then R.Evaluate(); Fire() end
 end
 
--- A boss death can be heard twice: from its encounter (no GUID) and from its corpse (no encounter). Whichever comes first
--- counts, the other one is taken for the same death. credit[npc] = { by = "boss" | "corpse", at = }, only when it was counted.
-local credit = {}
 -- how long the other signal may follow: a corpse can be looted late; an encounter ends the moment its boss dies
 local CREDIT_FOR = { boss = 1800, corpse = 60 }
 local heard = {} -- encounter id -> when: BOSS_KILL and ENCOUNTER_END both speak of one kill
@@ -743,7 +766,7 @@ function R.OnDead(guid)
   if npc and Credited(npc, "corpse") then dead[guid] = true; return end
   if not WantsKill(npc) then return end
   dead[guid] = true
-  if IsBoss(npc) then credit[npc] = { by = "corpse", at = Env.now() } end
+  if IsBoss(npc) then slain[npc], credit[npc] = nil, { by = "corpse", at = Env.now() } end
   R.OnKill(guid)
 end
 
@@ -755,7 +778,8 @@ function R.OnEncounter(id)
   local now = Env.now()
   if heard[id] and now - heard[id] < 10 then return end
   heard[id] = now
-  if Credited(npc, "boss") or not WantsKill(npc) then return end
+  if Credited(npc, "boss") then return end
+  if not WantsKill(npc) then slain[npc], credit[npc] = now, nil; return end -- a new death: nothing left from an earlier one
   credit[npc] = { by = "boss", at = now }
   R.OnKill("Creature-0-0-0-0-" .. npc .. "-0")
 end
@@ -875,6 +899,14 @@ local handedIn = {} -- quest id -> when
 local function OnEvent(event, a, b, c, d, e)
   if event == "PLAYER_LEVEL_UP" and type(a) == "number" and Open_(a) then levelSeen = a end
   if event == "MERCHANT_CLOSED" then GF.merchantAt = GetTime and GetTime() or nil end
+  if event == "PLAYER_ENTERING_WORLD" then slain = {} end
+  if event == "BOSS_KILL" then
+    R.OnEncounter(a)
+    return
+  elseif event == "ENCOUNTER_END" then -- also fires on a wipe; e = 1 on a kill
+    if type(e) == "number" and Open_(e) and e == 1 then R.OnEncounter(a) end
+    return
+  end
   if not R.Guide() then return end
   if event == "QUEST_TURNED_IN" and Open_(a) then
     handedIn[a] = GetTime and GetTime() or 0
@@ -889,13 +921,7 @@ local function OnEvent(event, a, b, c, d, e)
   -- kills: the combat log is closed to addons in Forever (registering COMBAT_LOG_EVENT_UNFILTERED raises "blocked from an action"),
   -- so a kill is a unit the player sees dead (target, nameplate, mouse-over) that others did not tap, or a corpse he loots;
   -- each corpse counts once. A kill that belongs to a quest is better counted by an `objective` (the quest log counts it).
-  if event == "BOSS_KILL" then
-    R.OnEncounter(a)
-    return
-  elseif event == "ENCOUNTER_END" then -- also fires on a wipe; e = 1 on a kill
-    if type(e) == "number" and Open_(e) and e == 1 then R.OnEncounter(a) end
-    return
-  elseif event == "UNIT_DIED" then
+  if event == "UNIT_DIED" then
     R.OnDead(a)
     return
   elseif event == "UNIT_HEALTH" or event == "PLAYER_TARGET_CHANGED" or event == "UPDATE_MOUSEOVER_UNIT" then
