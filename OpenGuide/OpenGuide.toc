@@ -29,6 +29,7 @@ Route.lua
 Professions.lua
 Scenes.lua
 Games\Forever\Maps.lua
+Games\Forever\Encounters.lua
 Tracker.lua
 Native.lua
 Arrow.lua

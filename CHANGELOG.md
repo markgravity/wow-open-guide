@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Dungeons: a kill step for a Wailing Caverns boss ticks when the boss dies, without looting the body.
+
 ## 1.3.0
 
 - Each guide keeps its own place: switch to another guide and come back to the same step.

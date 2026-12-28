@@ -60,6 +60,7 @@ function Env.aura(spell)
     return a ~= nil and Open_(a)
   end) or false
 end
+function Env.now() return GetTime and GetTime() or 0 end
 function Env.onTaxi() return Try(function() return UnitOnTaxi and UnitOnTaxi("player") and true or false end) or false end
 function Env.merchant() -- a vendor window is open (or was a moment ago: the bags can change just after it closes)
   return Try(function()
@@ -712,12 +713,51 @@ function R.OnKill(guid)
   if hit then R.Evaluate(); Fire() end
 end
 
+-- A boss death can be heard twice: from its encounter (no GUID) and from its corpse (no encounter). Whichever comes first
+-- counts, the other one is taken for the same death. credit[npc] = { by = "boss" | "corpse", at = }, only when it was counted.
+local credit = {}
+-- how long the other signal may follow: a corpse can be looted late; an encounter ends the moment its boss dies
+local CREDIT_FOR = { boss = 1800, corpse = 60 }
+local heard = {} -- encounter id -> when: BOSS_KILL and ENCOUNTER_END both speak of one kill
+local isBoss -- npc id -> true, from GF.ENCOUNTERS
+local function IsBoss(npc)
+  if not isBoss then
+    isBoss = {}
+    for _, id in pairs(GF.ENCOUNTERS or {}) do isBoss[id] = true end
+  end
+  return isBoss[npc]
+end
+-- true when the other signal already counted this death; it is used up
+local function Credited(npc, by)
+  local c = credit[npc]
+  if not c or c.by == by or Env.now() - c.at > CREDIT_FOR[c.by] then return false end
+  credit[npc] = nil
+  return true
+end
+
 -- a dead unit by GUID: counted once, and only while the current step wants that mob
 local dead = {}
 function R.OnDead(guid)
-  if type(guid) ~= "string" or dead[guid] or not WantsKill(NpcId(guid)) then return end
+  if type(guid) ~= "string" or dead[guid] then return end
+  local npc = NpcId(guid)
+  if npc and Credited(npc, "corpse") then dead[guid] = true; return end
+  if not WantsKill(npc) then return end
   dead[guid] = true
+  if IsBoss(npc) then credit[npc] = { by = "corpse", at = Env.now() } end
   R.OnKill(guid)
+end
+
+-- a boss encounter was won
+function R.OnEncounter(id)
+  if type(id) ~= "number" or not Open_(id) then return end
+  local npc = GF.ENCOUNTERS and GF.ENCOUNTERS[id]
+  if not npc then return end
+  local now = Env.now()
+  if heard[id] and now - heard[id] < 10 then return end
+  heard[id] = now
+  if Credited(npc, "boss") or not WantsKill(npc) then return end
+  credit[npc] = { by = "boss", at = now }
+  R.OnKill("Creature-0-0-0-0-" .. npc .. "-0")
 end
 
 -- objectives that are an event (talk, use, emote, ...): remembered per step, or per goal of a step. `field` = `value` picks
@@ -824,14 +864,15 @@ for _, e in ipairs({ "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_LOG_UPDATE", "Q
   -- all of these register in the Forever client (checked 2026-12-19, docs/verify.md)
   "TAXIMAP_OPENED", "BANKFRAME_OPENED", "MAIL_SHOW", "AUCTION_HOUSE_SHOW", "PET_STABLE_SHOW", "CONFIRM_BINDER", "ITEM_TEXT_BEGIN", "LOOT_OPENED", "MERCHANT_CLOSED",
   "UPDATE_MOUSEOVER_UNIT", "PLAYER_LEVEL_UP", "ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED_INDOORS", "PLAYER_EQUIPMENT_CHANGED", "UNIT_AURA",
-  "NEW_RECIPE_LEARNED", "LEARNED_SPELL_IN_SKILL_LINE", "SPELLS_CHANGED", "HEARTHSTONE_BOUND", "PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED", "UNIT_QUEST_LOG_CHANGED" }) do
+  "NEW_RECIPE_LEARNED", "LEARNED_SPELL_IN_SKILL_LINE", "SPELLS_CHANGED", "HEARTHSTONE_BOUND", "PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED", "UNIT_QUEST_LOG_CHANGED",
+  "BOSS_KILL", "ENCOUNTER_END" }) do
   pcall(ev.RegisterEvent, ev, e)
 end
 local NPC_WINDOW = { GOSSIP_SHOW = true, QUEST_DETAIL = true, QUEST_PROGRESS = true, QUEST_COMPLETE = true, QUEST_GREETING = true, MERCHANT_SHOW = true,
   TRAINER_SHOW = true, TAXIMAP_OPENED = true, BANKFRAME_OPENED = true, MAIL_SHOW = true, AUCTION_HOUSE_SHOW = true, PET_STABLE_SHOW = true,
   CONFIRM_BINDER = true, ITEM_TEXT_BEGIN = true }
 local handedIn = {} -- quest id -> when
-local function OnEvent(event, a, b, c)
+local function OnEvent(event, a, b, c, d, e)
   if event == "PLAYER_LEVEL_UP" and type(a) == "number" and Open_(a) then levelSeen = a end
   if event == "MERCHANT_CLOSED" then GF.merchantAt = GetTime and GetTime() or nil end
   if not R.Guide() then return end
@@ -848,7 +889,13 @@ local function OnEvent(event, a, b, c)
   -- kills: the combat log is closed to addons in Forever (registering COMBAT_LOG_EVENT_UNFILTERED raises "blocked from an action"),
   -- so a kill is a unit the player sees dead (target, nameplate, mouse-over) that others did not tap, or a corpse he loots;
   -- each corpse counts once. A kill that belongs to a quest is better counted by an `objective` (the quest log counts it).
-  if event == "UNIT_DIED" then
+  if event == "BOSS_KILL" then
+    R.OnEncounter(a)
+    return
+  elseif event == "ENCOUNTER_END" then -- also fires on a wipe; e = 1 on a kill
+    if type(e) == "number" and Open_(e) and e == 1 then R.OnEncounter(a) end
+    return
+  elseif event == "UNIT_DIED" then
     R.OnDead(a)
     return
   elseif event == "UNIT_HEALTH" or event == "PLAYER_TARGET_CHANGED" or event == "UPDATE_MOUSEOVER_UNIT" then

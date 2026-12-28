@@ -8,7 +8,7 @@ local frame = setmetatable({}, { __index = function() return noop end })
 CreateFrame = function() return frame end
 strsplit = function(sep, s) local t = {}; for p in (s .. sep):gmatch("(.-)" .. sep) do t[#t + 1] = p end; return unpack(t) end
 strmatch = string.match; SlashCmdList = {}
-for _, f in ipairs({ "Libs/LibStub.lua", "Libs/LibDeflate.lua", "Libs/LibSerialize.lua", "Game.lua", "Core.lua", "Guide.lua", "Library.lua", "Share.lua", "Runner.lua", "Highlight.lua", "Auto.lua" }) do dofileAddon(f) end
+for _, f in ipairs({ "Libs/LibStub.lua", "Libs/LibDeflate.lua", "Libs/LibSerialize.lua", "Game.lua", "Core.lua", "Guide.lua", "Library.lua", "Share.lua", "Runner.lua", "Games/Forever/Encounters.lua", "Highlight.lua", "Auto.lua" }) do dofileAddon(f) end
 local GF = OpenGuide
 
 local fails, n = 0, 0
@@ -925,6 +925,71 @@ do
   check(R({ text = "Learn {q:Pants}", done = { type = "learn", spell = 44 } }) == "Learn |Hog:spell:44|hPants|h", "spell link")
   check(R({ text = "Type {q:/chicken}", done = { type = "cast", spell = 44 } }) == "Type /chicken", "a command is no link")
   check(R({ text = "{i:Rope}", goals = { { type = "buy", id = 5, count = 1 }, { type = "buy", id = 6, count = 1, name = "Rope" } } }) == "|Hog:item:6|hRope|h", "a named goal")
+end
+-- dungeon bosses: the encounter event and the corpse are one death
+do
+  local Run, clock, serial = GF.Run, 0, 0
+  local now = Run.Env.now
+  Run.Env.now = function() return clock end
+  local function Corpse(npc) serial = serial + 1; return "Creature-0-1-43-0-" .. npc .. "-B" .. serial end
+  local ids = 0
+  -- a guide of its own, far enough in time that nothing is left from the case before
+  local function Begin(steps)
+    clock, ids = clock + 10000, ids + 1
+    GF.Library.Import({ v = 1, id = "boss" .. ids, title = "B", steps = steps })
+    Run.Start("boss" .. ids)
+  end
+  local function Kill(npc, count) return { text = "Kill", done = { type = "kill", npc = npc, count = count } } end
+  local function Have() return Run.Progress(Run.Index()) end
+
+  Begin({ Kill(3669, 2), { text = "after" } })
+  Run.OnEvent("BOSS_KILL", 586, "Lord Cobrahn")
+  check(Have() == 1, "BOSS_KILL counts")
+  local body = Corpse(3669)
+  clock = clock + 120; Run.OnDead(body); Run.OnDead(body)
+  check(Have() == 1, "then the corpse, looted twice: the same death")
+  clock = clock + 120; Run.OnDead(Corpse(3669))
+  check(Run.Index() == 2, "another corpse is another death")
+
+  Begin({ Kill(3669, 2), { text = "after" } })
+  Run.OnDead(Corpse(3669)); Run.OnEvent("BOSS_KILL", 586)
+  check(Have() == 1, "corpse, then BOSS_KILL: the same death")
+  clock = clock + 60; Run.OnEvent("BOSS_KILL", 586)
+  check(Run.Index() == 2, "a later BOSS_KILL is another death")
+
+  Begin({ Kill(3669, 2), { text = "after" } })
+  Run.OnEvent("ENCOUNTER_END", 586, "Lord Cobrahn", 1, 5, 0)
+  check(Have() == 0, "a wipe does not count")
+  Run.OnEvent("ENCOUNTER_END", 586, "Lord Cobrahn", 1, 5, 1); Run.OnEvent("BOSS_KILL", 586)
+  check(Have() == 1, "ENCOUNTER_END and BOSS_KILL of one kill count once")
+
+  Begin({ Kill(3669, 1), Kill(3669, 1), { text = "after" } })
+  Run.OnEvent("BOSS_KILL", 586); Run.OnEvent("ENCOUNTER_END", 586, "x", 1, 5, 1); Run.OnDead(Corpse(3669))
+  check(Run.Index() == 2, "one death does not tick the next step that wants the same boss")
+
+  Begin({ Kill(3669), { text = "after" } })
+  Run.OnEvent("BOSS_KILL", 999); Run.OnEvent("BOSS_KILL", nil); Run.OnEvent("BOSS_KILL", "586"); Run.OnEvent("ENCOUNTER_END", 999, "x", 1, 5, 1)
+  Run.OnEvent("BOSS_KILL", 585)
+  check(Run.Index() == 1, "unknown encounters and another boss are ignored")
+  Run.OnDead(Corpse(3669))
+  check(Run.Index() == 2, "loot still ticks without any event")
+
+  Begin({ { text = "read" }, Kill(3669), { text = "after" } })
+  Run.OnEvent("BOSS_KILL", 586); Run.Next()
+  check(Run.Index() == 2, "an event before the step does not count")
+  Run.OnDead(Corpse(3669))
+  check(Run.Index() == 3, "and leaves the corpse to tick it")
+
+  Begin({ Kill(3636, 3), { text = "after" } })
+  for _ = 1, 3 do Run.OnDead(Corpse(3636)) end
+  check(Run.Index() == 2, "three corpses of a common mob count three")
+
+  Begin({ { text = "both", goals = { { type = "kill", npc = 3669 }, { type = "kill", npc = 3636, count = 2 } } }, { text = "after" } })
+  Run.OnEvent("BOSS_KILL", 586); Run.OnDead(Corpse(3669)); Run.OnDead(Corpse(3636))
+  check(Run.Index() == 1 and Run.Progress(1, 1) == 1 and Run.Progress(1, 2) == 1, "goals: boss once, 1 of 2 adds")
+  Run.OnDead(Corpse(3636))
+  check(Run.Index() == 2, "goals done")
+  Run.Env.now = now; Run.Stop()
 end
 print(("%d checks, %d failed"):format(n, fails))
 os.exit(fails == 0 and 0 or 1)
