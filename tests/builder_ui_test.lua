@@ -738,15 +738,15 @@ end
 
 -- the markup of a note is shown the way a step's text is, never raw
 do
-  local R, L, slash = GF.Run, GF.Library, SlashCmdList["OPENGUIDE"]
+  local R, L = GF.Run, GF.Library
   L.Import({ v = 1, id = "n", title = "N", steps = { { text = "Kill {n:Boar}", note = "Interrupt {d:Sleep}, then {n:Boar}." } } })
-  slash("ours"); R.Start("n"); GF.Tracker.Refresh()
+  GF.Tracker.Style.SetNative(false); R.Start("n"); GF.Tracker.Refresh()
   local sub = OpenGuideTrackerRow1.sub:GetText()
   check(sub:find("|cff%x+Sleep|r") and sub:find("|cff%x+Boar|r") and not sub:find("{", 1, true), "tracker note: " .. tostring(sub))
-  slash("wow"); GF.Tracker.Refresh()
+  GF.Tracker.Style.SetNative(true); GF.Tracker.Refresh()
   local line = OpenGuideNativeRow1.lines[1].text:GetText()
   check(line == "Interrupt Sleep, then Boar.", "game look note: " .. tostring(line))
-  slash("ours"); GF.Builder.Show(); GF.Builder.Edit("n", true)
+  GF.Tracker.Style.SetNative(false); GF.Builder.Show(); GF.Builder.Edit("n", true)
   sub = OpenGuideBuilderRow1.sub:GetText()
   check(sub:find("|cff%x+Sleep|r") and not sub:find("{", 1, true), "builder list note: " .. tostring(sub))
   R.Stop(); L.Remove("n")
