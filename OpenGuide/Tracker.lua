@@ -1105,7 +1105,7 @@ local function Fill(r, idx, s, current, done, ticked)
   local h = (Z.tile and 6 or 3) + r.text:GetStringHeight() + 4
   local function Under(fs, x) fs:ClearAllPoints(); fs:SetPoint("TOPLEFT", r, "TOPLEFT", Z.text + (x or 0), -h) end
   -- the note, on the step to do now
-  local sub = current and s.note or ""
+  local sub = current and s.note and GF.Guide.Render(s.note, S.light) or ""
   S.SetText(r.sub, sub)
   if sub ~= "" then Under(r.sub); h = h + r.sub:GetStringHeight() + 4 end
   -- objectives: all goals of a step, and a single `done` that counts something on the step to do now

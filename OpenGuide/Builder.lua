@@ -1678,7 +1678,7 @@ local function SubLine(row, err, open)
   if row.goals and #row.goals > 3 then parts[#parts + 1] = "+" .. (#row.goals - 3) end
   if row.at then parts[#parts + 1] = SpotText(row.at) end
   local line = table.concat(parts, "  -  ")
-  if row.note and row.note ~= "" then line = row.note .. (line ~= "" and "\n" or "") .. line end
+  if row.note and row.note ~= "" then line = G.Render((row.note:gsub("|", "")), S.light) .. (line ~= "" and "\n" or "") .. line end
   return line
 end
 

@@ -199,7 +199,7 @@ function N.Fill(r, idx, s, current, done, states, go)
     l.text:SetText(text)
     h, last = h + l.text:GetStringHeight() + 4, 30 + l.text:GetStringWidth()
   end
-  if current and s.note then Add(s.note, false, LINE) end
+  if current and s.note then Add(GF.Guide.Plain(s.note), false, LINE) end
   for _, g in ipairs(states) do
     local d = g.goal
     local name, tip = T.Objective(r.art, s, d), GF.Guide.GoalTip(d)

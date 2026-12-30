@@ -67,7 +67,7 @@ The builder makes them from what people paste (`youtu.be`, `m.youtube.com`, link
 | `text` | string | required, 1-400 bytes, no `|`. Markup below. |
 | `part` | string | optional (addon 1.1), 1-60 bytes, no `|`. Starts a new part with this name, see 2.1 |
 | `section` | string | optional, 1-60 bytes, no `|`. Starts a new section with this name; it runs until the next step that has one, or until the next part. Steps before the first named step form a section named after the guide (in a part: after the part). |
-| `note` | string | optional, up to 400 bytes, no `|`: a small grey line under the step |
+| `note` | string | optional, up to 400 bytes, no `|`: a small grey line under the step; the `{q:}` `{n:}` `{d:}` `{i:}` markup of `text` works in it (colour only, no tooltip) |
 | `at` | map | optional spot: `map` (UiMap id), `x`, `y` (0-100, map percent), `r` (optional radius in map percent, default 1.2). The arrow points there. |
 | `npc`, `mob`, `object`, `item` | map | optional targets the step is about: `id` (number), `name` (up to 80 bytes), `act` (1-60 bytes, no `|`: the line over the unit's nameplate, markup allowed), `count` (number). Only these keys. |
 | `icon` | string | optional, one of `emote target buy loot item use equip open buff note talk go read craft wait fight skill`. Absent: picked from what finishes the step. |
