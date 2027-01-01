@@ -52,6 +52,7 @@ More guides, free to copy: **[wowopenguide.com](https://wowopenguide.com)**.
 | `/og import` | Import a share code |
 | `/og build` | The guide builder (`/og build help` lists its commands) |
 | `/og stop` | Stop the guide |
+| `/og report` | Report the step on the screen as wrong (also in the right-click menu of a step) |
 | `/og arrow`, `/og arrow reset` | Hide or show the arrow, put it back in its place |
 | `/og auto` | Take and hand in the quests of the current step for you, on or off. Hold Shift to do it yourself |
 | `/og minimap` | The button on the minimap on or off |
