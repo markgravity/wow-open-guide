@@ -227,6 +227,7 @@ SlashCmdList["OPENGUIDE"] = function(raw)
   if cmd == "import" then return GF.Picker.ImportBox() end
   if cmd == "build" or cmd == "builder" then return GF.Builder.Command(rest) end
   if cmd == "stop" then return GF.Run.Stop() end
+  if cmd == "report" then return GF.Report.Show() end
   if cmd == "arrow" then if rest == "reset" then return GF.Arrow.Reset() end return GF.Arrow.Toggle() end
   if cmd == "auto" then return GF.Auto.Toggle() end
   if cmd == "minimap" then return GF.Minimap.Toggle() end

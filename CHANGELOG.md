@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A step is wrong? Right-click it and choose "Report a problem" (or type `/og report`). Copy the text and paste it at wowopenguide.com/report. It has no character name in it.
+
 ## 1.3.0
 
 - Each guide keeps its own place: switch to another guide and come back to the same step.

@@ -112,7 +112,7 @@ local popup
 StaticPopup_Show = function(which) popup = StaticPopupDialogs[which] end
 
 for _, file in ipairs({ "Libs/LibStub.lua", "Libs/LibDeflate.lua", "Libs/LibSerialize.lua", "Game.lua", "Core.lua", "Guide.lua", "Library.lua", "Share.lua", "Draft.lua", "Tags.lua", "Runner.lua",
-  "Scenes.lua", "Games/Forever/Maps.lua", "Tracker.lua", "Native.lua", "Auto.lua", "Category.lua", "Picker.lua", "Minimap.lua", "MapPick.lua", "Builder.lua", "Games/Forever/Guides/Chicken.lua" }) do dofile("OpenGuide/" .. file) end
+  "Scenes.lua", "Games/Forever/Maps.lua", "Tracker.lua", "Native.lua", "Auto.lua", "Category.lua", "Picker.lua", "Report.lua", "Minimap.lua", "MapPick.lua", "Builder.lua", "Games/Forever/Guides/Chicken.lua" }) do dofile("OpenGuide/" .. file) end
 local GF = OpenGuide
 GF.Arrow = { On = function() return false end }; GF.Highlight = { On = function() return false end }
 local B, D, G = GF.Builder, GF.Draft, GF.Guide
@@ -734,6 +734,27 @@ do
   R.Stop(); L.Remove("q")
   GF.Keys.List(); check(OpenGuidePicker._shown, "the key for the list"); GF.Keys.List(); GF.Keys.Next(); GF.Keys.Prev()
   noErrors("the guide list")
+end
+
+-- "Report a problem": the right click menu, /og report, the box to copy from
+do
+  local R = GF.Run
+  GetBuildInfo = function() return "1.60.1", "60000", "Dec 1 2026", 16001 end
+  UnitClass = function() return "Mage", "MAGE" end; UnitFactionGroup = function() return "Alliance" end
+  C_AddOns.GetAddOnMetadata = function() return "9.9.9" end
+  if GF.Tracker.Style.Native() then slash("wow") end
+  R.Start("westfall-chicken-pet", 2); GF.Tracker.Refresh()
+  local r = OpenGuideTrackerRow1
+  r._scripts.OnClick(r, "RightButton")
+  OpenGuideRowMenu.report:Click()
+  local text = OpenGuideCodeBox.edit:GetText()
+  check(OpenGuideCodeBox:IsShown() and not OpenGuideRowMenu:IsShown(), "the report box opens from the menu of a step")
+  check(text:find("\nStep: " .. r.idx .. " of ", 1, true) and text:find("Guide: westfall-chicken-pet", 1, true), "... about that step")
+  check(text:find("\nAddon: 9%.9%.9\nGame: 1%.60%.1%.60000 %(16001%)\nCharacter: Alliance MAGE, level 30\nPosition: map %d+ at 55%.9, 31%.1\n"), "... with what the game tells")
+  check(not text:find("Tester", 1, true), "... and no character name")
+  slash("report"); check(OpenGuideCodeBox.edit:GetText():find("\nStep: " .. R.View() .. " of ", 1, true), "/og report: the step on the screen")
+  R.Stop(); OpenGuideCodeBox:Hide(); slash("report"); check(not OpenGuideCodeBox:IsShown(), "/og report without a guide says so")
+  noErrors("report")
 end
 
 print(("%d checks, %d failed"):format(n, fails))

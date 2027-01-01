@@ -36,6 +36,7 @@ Highlight.lua
 Auto.lua
 Category.lua
 Picker.lua
+Report.lua
 Minimap.lua
 MapPick.lua
 Builder.lua

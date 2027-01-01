@@ -77,6 +77,13 @@ function P.ShowCode(g)
   b.edit:SetText(code or ""); b:Show(); b.edit:SetFocus(); b.edit:HighlightText()
   return code
 end
+-- a text to copy: the game cannot open a browser or send anything
+function P.ShowText(title, help, note, text)
+  local b = Box()
+  b.title:SetText(title); b.help:SetText(help)
+  b.ok:Hide(); b.msg:SetText(note)
+  b.edit:SetText(text); b:Show(); b.edit:SetFocus(); b.edit:HighlightText()
+end
 -- the link of a guide's video: the game cannot open a browser, so it is shown to copy
 function P.ShowVideo(id)
   local g = GF.Library.Get(id)

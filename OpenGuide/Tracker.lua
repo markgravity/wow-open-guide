@@ -504,7 +504,7 @@ local function Place()
   else f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -320, -200) end
 end
 
--- right click on a step: a small menu, one item: start over from that step
+-- right click on a step: a small menu: start over from that step, or report it as wrong
 local rowMenus = {}
 -- a button in the look of the tracker
 local function Push(parent, text, w, h, name, template)
@@ -522,9 +522,12 @@ function T.RowMenu(row)
     rowMenu = CreateFrame("Frame", name, UIParent, "BackdropTemplate")
     rowMenus[native] = rowMenu
     S.Panel(rowMenu, "panel", 10)
-    rowMenu:SetFrameStrata("FULLSCREEN_DIALOG"); rowMenu:SetSize(116, 30); rowMenu:SetClampedToScreen(true)
-    rowMenu.item = Push(rowMenu, "Restart here", 104, 22)
-    rowMenu.item:SetPoint("CENTER")
+    rowMenu:SetFrameStrata("FULLSCREEN_DIALOG"); rowMenu:SetSize(140, 55); rowMenu:SetClampedToScreen(true)
+    rowMenu.item = Push(rowMenu, "Restart here", 128, 22)
+    rowMenu.item:SetPoint("TOP", 0, -4)
+    rowMenu.report = Push(rowMenu, "Report a problem", 128, 22)
+    rowMenu.report:SetPoint("BOTTOM", 0, 4)
+    rowMenu.report:SetScript("OnClick", function() rowMenu:Hide(); if rowMenu.idx then GF.Report.Show(rowMenu.idx) end end)
     rowMenu.item:SetScript("OnClick", function() rowMenu:Hide(); if rowMenu.idx then GF.Run.RestartFrom(rowMenu.idx) end end)
     -- closes on a click anywhere else or when the mouse leaves for a moment
     rowMenu:SetScript("OnUpdate", function(self, dt)
